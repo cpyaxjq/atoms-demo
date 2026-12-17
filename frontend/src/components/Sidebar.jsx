@@ -1,0 +1,151 @@
+import React from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  MessageSquare,
+  FolderKanban,
+  LayoutGrid,
+  Sun,
+  Moon,
+  Github,
+  Sparkles,
+  ChevronLeft,
+  Plus,
+} from 'lucide-react'
+import { useThemeStore } from '../store/themeStore'
+import { useChatStore } from '../store/chatStore'
+
+const NAV_ITEMS = [
+  { id: 'chat', label: 'AI 对话', icon: MessageSquare },
+  { id: 'projects', label: '项目管理', icon: FolderKanban },
+  { id: 'templates', label: '模板画廊', icon: LayoutGrid },
+]
+
+export default function Sidebar({ activeView, setActiveView, collapsed, setCollapsed, onNewChat }) {
+  const { theme, toggleTheme } = useThemeStore()
+  const { messages } = useChatStore()
+
+  return (
+    <motion.aside
+      initial={false}
+      animate={{ width: collapsed ? 64 : 280 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
+      className="flex flex-col h-full border-r border-border bg-surface shrink-0 overflow-hidden"
+    >
+      {/* Logo */}
+      <div className="flex items-center gap-3 px-4 h-14 border-b border-border shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <AnimatePresence>
+          {!collapsed && (
+            <motion.div
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
+              className="flex-1 overflow-hidden"
+            >
+              <h1 className="text-lg font-bold gradient-text leading-none">Atoms Demo</h1>
+              <p className="text-xs text-content-muted mt-0.5">AI 代码生成平台</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* New Chat Button */}
+      <div className="p-3 shrink-0">
+        <button
+          onClick={onNewChat}
+          className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-gradient-to-r from-primary to-accent text-white font-medium text-sm hover:opacity-90 transition-opacity focus-ring ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          <Plus className="w-4 h-4 shrink-0" />
+          {!collapsed && <span>新建对话</span>}
+        </button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon
+          const isActive = activeView === item.id
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveView(item.id)}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all focus-ring ${
+                isActive
+                  ? 'bg-surface-active text-primary'
+                  : 'text-content-muted hover:bg-surface-hover hover:text-content'
+              } ${collapsed ? 'justify-center' : ''}`}
+            >
+              <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-primary' : ''}`} />
+              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && isActive && (
+                <motion.div
+                  layoutId="activeIndicator"
+                  className="ml-auto w-1.5 h-1.5 rounded-full bg-primary"
+                />
+              )}
+            </button>
+          )
+        })}
+
+        {/* Chat history (collapsible) */}
+        {!collapsed && messages.length > 0 && activeView === 'chat' && (
+          <div className="pt-4">
+            <p className="px-3 text-xs font-semibold text-content-subtle uppercase tracking-wider mb-2">
+              当前对话
+            </p>
+            <div className="space-y-1 max-h-40 overflow-y-auto">
+              {messages.slice(-5).map((msg) => (
+                <div
+                  key={msg.id}
+                  className="px-3 py-2 rounded-lg text-xs text-content-muted hover:bg-surface-hover cursor-default truncate"
+                >
+                  {msg.role === 'user' ? '🧑 ' : '🤖 '}
+                  {msg.content.slice(0, 40) || '...'}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </nav>
+
+      {/* Bottom: Theme toggle + links */}
+      <div className="p-3 border-t border-border space-y-1 shrink-0">
+        <button
+          onClick={toggleTheme}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all focus-ring ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          {!collapsed && <span>{theme === 'dark' ? '浅色模式' : '深色模式'}</span>}
+        </button>
+
+        <a
+          href="https://gitcode.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          <Github className="w-5 h-5" />
+          {!collapsed && <span>GitCode</span>}
+        </a>
+
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-content-subtle hover:bg-surface-hover transition-all ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          <ChevronLeft className={`w-4 h-4 transition-transform ${collapsed ? 'rotate-180' : ''}`} />
+          {!collapsed && <span>收起侧栏</span>}
+        </button>
+      </div>
+    </motion.aside>
+  )
+}
