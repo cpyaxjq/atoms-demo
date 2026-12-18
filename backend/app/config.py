@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # Request tuning. These were hard-coded in llm_service in the old version;
     # exposing them lets ops tune without code changes.
     # max_tokens must be >= 16384 so a full HTML app is not truncated.
-    llm_max_tokens: int = 16384
+    llm_max_tokens: int = 32768
     # httpx timeout (seconds). Generation of a full page can be slow -> 300s.
     llm_timeout: float = 300.0
     # Send thinking:{type:disabled}. Set to false if the gateway rejects it (HTTP 400).
