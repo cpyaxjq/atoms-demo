@@ -201,6 +201,7 @@ docker-compose up -d
 
 ## 在线访问
 
+- **在线体验**: http://124.71.106.207/
 - **GitHub仓库**: https://github.com/cpyaxjq/atoms-demo
 - **GitCode仓库**: https://gitcode.com/cpyaxjq/atoms-demo
 

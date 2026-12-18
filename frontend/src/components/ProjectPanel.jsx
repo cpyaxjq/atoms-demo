@@ -3,8 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Trash2, FolderOpen, Clock, Plus, Code2, Eye, X } from 'lucide-react'
 import { useProjectStore } from '../store/projectStore'
 import { useEditorStore } from '../store/editorStore'
+import { useChatStore } from '../store/chatStore'
+import { Share2, History } from 'lucide-react'
 
-function ProjectCard({ project, onOpen, onDelete }) {
+function ProjectCard({ project, onOpen, onDelete, onShare, onHistory }) {
   const date = new Date(project.createdAt).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
   return (
     <motion.div layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
@@ -24,6 +26,21 @@ function ProjectCard({ project, onOpen, onDelete }) {
       <div className="flex items-center gap-3 text-xs text-content-subtle">
         <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{date}</span>
         {project.files?.length > 0 && <span className="flex items-center gap-1"><Code2 className="w-3 h-3" />{project.files.length} 文件</span>}
+      </div>
+      {/* Quick actions */}
+      <div className="flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        {onShare && (
+          <button onClick={(e) => { e.stopPropagation(); onShare(project) }}
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-content-subtle hover:text-primary hover:bg-surface-active transition-all">
+            <Share2 className="w-3 h-3" /> 分享
+          </button>
+        )}
+        {onHistory && (
+          <button onClick={(e) => { e.stopPropagation(); onHistory(project) }}
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-content-subtle hover:text-primary hover:bg-surface-active transition-all">
+            <History className="w-3 h-3" /> 历史
+          </button>
+        )}
       </div>
     </motion.div>
   )

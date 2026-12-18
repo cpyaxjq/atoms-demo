@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import init_db
-from app.routers import health, chat, projects, preview, templates
+from app.routers import health, chat, projects, preview, templates, models
 
 # Setup logging
 logging.basicConfig(
@@ -18,8 +18,10 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan: init DB on startup."""
-    logger.info(f"Starting {settings.app_name} v{settings.app_version}")
-    logger.info(f"LLM enabled: {settings.llm_enabled}")
+    logger.info("Starting {name} v{version}".format(name=settings.app_name, version=settings.app_version))
+    logger.info("LLM enabled: {enabled}".format(enabled=settings.llm_enabled))
+    logger.info("Default model: {model}".format(model=settings.llm_model))
+    logger.info("Available models: {models}".format(models=", ".join(settings.all_models)))
     await init_db()
     logger.info("Database initialized")
     yield
@@ -48,6 +50,7 @@ app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(projects.router, prefix="/api", tags=["projects"])
 app.include_router(preview.router, prefix="/api", tags=["preview"])
 app.include_router(templates.router, prefix="/api", tags=["templates"])
+app.include_router(models.router, prefix="/api", tags=["models"])
 
 
 @app.get("/")
@@ -61,9 +64,12 @@ async def root():
         "endpoints": {
             "chat": "POST /api/chat",
             "projects": "GET/POST/PUT/DELETE /api/projects",
+            "project_revisions": "GET /api/projects/{id}/revisions",
+            "project_html": "GET /api/projects/{id}/html",
+            "project_messages": "GET /api/projects/{id}/messages",
+            "models": "GET /api/models",
             "preview": "POST /api/preview",
             "templates": "GET /api/templates",
             "health": "GET /api/health",
         },
     }
-

@@ -32,7 +32,7 @@ async def get_db() -> AsyncSession:
 
 async def init_db():
     """Create all tables and seed initial data."""
-    from app.models import Project, Template  # noqa: F401
+    from app.models import Project, ProjectRevision, ChatMessage, Template  # noqa: F401
     from app.services.template_service import TemplateService
 
     async with engine.begin() as conn:

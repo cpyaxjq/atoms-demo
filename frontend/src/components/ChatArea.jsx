@@ -1,12 +1,15 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Square, Sparkles, Code2, Eye } from 'lucide-react'
+import { Send, Square, Sparkles, Code2, Eye, History, Share2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useChatStore } from '../store/chatStore'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
-import { chatApi } from '../api/client'
+import { useModelStore } from '../store/modelStore'
+import { chatApi, isValidHtml } from '../api/client'
 import { QUICK_COMMANDS } from '../constants/templates'
 import { generateFallbackCode } from '../utils/fallbackCode'
+import ModelSelector from './ModelSelector'
+import ShareButton from './ShareButton'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -40,7 +43,7 @@ function MessageBubble({ message }) {
   )
 }
 
-function StreamingMessage({ content }) {
+function StreamingMessage({ content, thinkContent }) {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3 flex-row">
       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br from-primary to-accent">
@@ -49,6 +52,11 @@ function StreamingMessage({ content }) {
       <div className="flex-1 min-w-0 max-w-[85%]">
         <div className="rounded-xl px-4 py-3 bg-surface-hover text-content">
           <p className="text-sm text-content-muted mb-2">正在生成代码...</p>
+          {thinkContent && (
+            <div className="mb-2 text-xs text-content-subtle italic opacity-70 max-h-20 overflow-hidden">
+              <pre className="whitespace-pre-wrap break-all">{thinkContent.slice(-150)}</pre>
+            </div>
+          )}
           {content && (
             <div className="code-block text-xs text-content-subtle bg-surface-active rounded-lg p-3 max-h-32 overflow-hidden">
               <pre className="whitespace-pre-wrap break-all">{content.slice(-200)}</pre>
@@ -88,14 +96,16 @@ function WelcomeScreen({ onQuickCommand }) {
   )
 }
 
-export default function ChatArea({ onCodeGenerated, onSwitchToPreview }) {
+export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleHistory, onToggleCollapse, isCollapsed }) {
   const [input, setInput] = useState('')
   const messagesEndRef = useRef(null)
   const textareaRef = useRef(null)
   const abortControllerRef = useRef(null)
-  const { messages, isStreaming, streamContent, addMessage, setStreaming, setStreamContent, appendStreamContent } = useChatStore()
+  const { messages, isStreaming, streamContent, addMessage, setStreaming, setStreamContent, appendStreamContent, currentProjectId } = useChatStore()
   const { setFiles } = useEditorStore()
-  const { createProject, setCurrentProject } = useProjectStore()
+  const { createProject, setCurrentProject, currentProject } = useProjectStore()
+  const { getSelectedModelId } = useModelStore()
+  const [thinkContent, setThinkContent] = useState('')
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, streamContent])
   useEffect(() => {
@@ -112,21 +122,52 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview }) {
     addMessage({ role: 'user', content: prompt })
     setStreaming(true)
     setStreamContent('')
+    setThinkContent('')
     const assistantMsgId = addMessage({ role: 'assistant', content: '' })
     let codeContent = ''
+    let textContent = ''
     abortControllerRef.current = new AbortController()
 
+    // Get selected model and project context
+    const model = getSelectedModelId()
+    const projectId = currentProjectId || currentProject?.id
+    const existingMessages = useChatStore.getState().getMessagesForApi()
+
     await chatApi.stream(prompt, {
-      onChunk: (chunk) => { codeContent += chunk; appendStreamContent(chunk) },
+      model,
+      projectId,
+      messages: existingMessages,
+      onText: (chunk) => { textContent += chunk },
+      onThink: (chunk) => { setThinkContent((prev) => prev + chunk) },
       onCode: (chunk) => { codeContent += chunk; appendStreamContent(chunk) },
-      onComplete: ({ code }) => {
-        const finalCode = code || codeContent
-        const summaryText = `我来帮你创建「${prompt}」！\n\n已生成完整的代码，你可以在右侧编辑区查看和修改，在预览区查看运行效果。\n\n\`\`\`html\n${finalCode.slice(0, 500)}${finalCode.length > 500 ? '\n...' : ''}\n\`\`\``
+      onComplete: ({ code, text, project }) => {
+        let finalCode = code || codeContent
+        const finalText = text || textContent
+
+        // If code is empty but text contains valid HTML, use text as code
+        if (!finalCode && finalText && isValidHtml(finalText)) {
+          finalCode = finalText
+        }
+
+        // If still no valid code, use fallback
+        if (!finalCode || !isValidHtml(finalCode)) {
+          finalCode = generateFallbackCode(prompt)
+        }
+
+        const summaryText = finalText && isValidHtml(finalCode)
+          ? finalText + '\n\n代码已生成，可在编辑区和预览区查看。'
+          : `我来帮你创建「${prompt}」！\n\n已生成完整的代码，你可以在右侧编辑区查看和修改，在预览区查看运行效果。\n\n\`\`\`html\n${finalCode.slice(0, 500)}${finalCode.length > 500 ? '\n...' : ''}\n\`\`\``
         useChatStore.getState().updateMessage(assistantMsgId, { content: summaryText, generatedCode: finalCode, generatedFiles: [{ name: 'index.html', language: 'html', content: finalCode }] })
         setFiles([{ name: 'index.html', language: 'html', content: finalCode }])
-        createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: finalCode, description: 'AI生成的应用代码' })
-          .then((project) => { setCurrentProject(project); useChatStore.getState().setCurrentProjectId(project?.id) })
-        setStreaming(false); setStreamContent('')
+        // Create or update project
+        if (project?.id) {
+          setCurrentProject(project)
+          useChatStore.getState().setCurrentProjectId(project.id)
+        } else {
+          createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: finalCode, description: 'AI生成的应用代码' })
+            .then((p) => { setCurrentProject(p); useChatStore.getState().setCurrentProjectId(p?.id) })
+        }
+        setStreaming(false); setStreamContent(''); setThinkContent('')
         if (onCodeGenerated) onCodeGenerated({ code: finalCode })
       },
       onError: () => {
@@ -135,27 +176,62 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview }) {
         useChatStore.getState().updateMessage(assistantMsgId, { content: fallbackText, generatedCode: fallbackCode, generatedFiles: [{ name: 'index.html', language: 'html', content: fallbackCode }] })
         setFiles([{ name: 'index.html', language: 'html', content: fallbackCode }])
         createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: fallbackCode, files: [{ name: 'index.html', language: 'html', content: fallbackCode }], description: 'AI生成的应用代码' })
-          .then((project) => { setCurrentProject(project) })
-        setStreaming(false); setStreamContent('')
+          .then((p) => { setCurrentProject(p) })
+        setStreaming(false); setStreamContent(''); setThinkContent('')
         if (onCodeGenerated) onCodeGenerated({ code: fallbackCode })
       },
       signal: abortControllerRef.current.signal,
     })
-  }, [input, isStreaming, addMessage, setStreaming, setStreamContent, appendStreamContent, setFiles, createProject, setCurrentProject, onCodeGenerated])
+  }, [input, isStreaming, addMessage, setStreaming, setStreamContent, appendStreamContent, setFiles, createProject, setCurrentProject, onCodeGenerated, getSelectedModelId, currentProjectId, currentProject])
 
-  const handleStop = () => { abortControllerRef.current?.abort(); setStreaming(false); setStreamContent('') }
+  const handleStop = () => { abortControllerRef.current?.abort(); setStreaming(false); setStreamContent(''); setThinkContent('') }
   const handleKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }
+
+  const projectId = currentProjectId || currentProject?.id
 
   return (
     <div className="flex flex-col h-full">
+      {/* Toolbar with model selector and action buttons */}
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border shrink-0 bg-surface gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {onToggleCollapse && (
+            <button
+              onClick={onToggleCollapse}
+              className="p-1.5 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors shrink-0"
+              title="折叠对话栏"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+          <ModelSelector compact />
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {onToggleHistory && (
+            <button
+              onClick={onToggleHistory}
+              disabled={!projectId}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-content-muted hover:text-primary hover:bg-surface-hover transition-all disabled:opacity-30 disabled:cursor-not-allowed focus-ring"
+              title="版本历史"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">历史</span>
+            </button>
+          )}
+          <ShareButton projectId={projectId} compact />
+        </div>
+      </div>
+
+      {/* Messages area */}
       <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
         {messages.length === 0 && !isStreaming && (
           <WelcomeScreen onQuickCommand={handleSend} />
         )}
         {messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)}
-        {isStreaming && <StreamingMessage content={streamContent} />}
+        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} />}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Input area */}
       <div className="border-t border-border p-4 shrink-0">
         {messages.length === 0 && !isStreaming && (
           <div className="flex flex-wrap gap-2 mb-3">

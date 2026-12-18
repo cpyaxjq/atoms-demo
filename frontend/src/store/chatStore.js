@@ -42,6 +42,41 @@ export const useChatStore = create((set, get) => ({
 
   setCurrentProjectId: (currentProjectId) => set({ currentProjectId }),
 
+  // Load messages from a project's chat history (for session recovery)
+  loadFromProject: (project) => {
+    const messages = project.messages || project.chat_history || []
+    if (messages.length > 0) {
+      // Normalize message format
+      const normalizedMessages = messages.map((m) => ({
+        id: m.id || nanoid(),
+        role: m.role || 'user',
+        content: m.content || m.text || '',
+        generatedCode: m.generatedCode || m.generated_code || m.code || null,
+        generatedFiles: m.generatedFiles || m.files || null,
+        timestamp: m.timestamp || Date.now(),
+      }))
+      set({ messages: normalizedMessages, currentProjectId: project.id || null })
+    } else if (project.prompt && project.generatedCode) {
+      // Reconstruct a minimal conversation from project data
+      set({
+        messages: [
+          { id: nanoid(), role: 'user', content: project.prompt, timestamp: Date.now() },
+          {
+            id: nanoid(),
+            role: 'assistant',
+            content: `已加载项目「${project.name || project.title}」\n\n代码已恢复，你可以在编辑区和预览区查看。`,
+            generatedCode: project.generatedCode,
+            generatedFiles: [{ name: 'index.html', language: 'html', content: project.generatedCode }],
+            timestamp: Date.now() + 1,
+          },
+        ],
+        currentProjectId: project.id || null,
+      })
+    } else {
+      set({ currentProjectId: project.id || null })
+    }
+  },
+
   // Get the latest generated code from messages
   getLatestCode: () => {
     const messages = get().messages
@@ -52,5 +87,13 @@ export const useChatStore = create((set, get) => ({
       }
     }
     return null
+  },
+
+  // Get all messages as a plain array (for sending to backend)
+  getMessagesForApi: () => {
+    return get().messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }))
   },
 }))

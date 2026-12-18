@@ -1,25 +1,78 @@
-"""Chat router - AI code generation with SSE streaming."""
+"""Chat router - AI code generation with SSE streaming.
+
+Key upgrades v2:
+- Iterative modification: current_code + history support
+- Revision creation on each generation
+- Chat message persistence for session recovery
+- SSE with proper no-buffering headers
+- Python 3.9 compatible
+"""
 import json
 import logging
+from typing import Optional, List, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
 from app.database import get_db, async_session
-from app.schemas import ChatRequest, ChatResponse
+from app.schemas import ChatRequest, ChatResponse, HistoryMessage
 from app.services.code_generator import code_generator
 from app.services.template_service import TemplateService
-from app.models import Project
-from sqlalchemy import select
+from app.models import Project, ProjectRevision, ChatMessage
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _history_to_dicts(history: Optional[List[HistoryMessage]]) -> Optional[List[Dict[str, str]]]:
+    """Convert HistoryMessage list to plain dicts for LLM service."""
+    if not history:
+        return None
+    return [{"role": h.role, "content": h.content} for h in history]
+
+
+async def _save_message(session: AsyncSession, project_id: int, role: str, content: str):
+    """Save a chat message to the database."""
+    msg = ChatMessage(project_id=project_id, role=role, content=content)
+    session.add(msg)
+    await session.commit()
+
+
+async def _create_revision(
+    session: AsyncSession,
+    project_id: int,
+    prompt: str,
+    code: str,
+    html_content: str,
+    model: str,
+) -> int:
+    """Create a new revision for a project. Returns revision_number."""
+    # Count existing revisions
+    result = await session.execute(
+        select(func.count(ProjectRevision.id)).where(ProjectRevision.project_id == project_id)
+    )
+    count = result.scalar() or 0
+    revision_number = count + 1
+
+    revision = ProjectRevision(
+        project_id=project_id,
+        revision_number=revision_number,
+        prompt=prompt,
+        generated_code=code,
+        html_content=html_content,
+        model=model,
+    )
+    session.add(revision)
+    await session.commit()
+    return revision_number
+
+
 @router.post("/chat")
 async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
     """Send a prompt and get AI-generated code.
 
+    Supports iterative modification via current_code and history.
     If stream=true, returns SSE stream. Otherwise returns JSON.
     """
     # If template_id is provided, use template prompt
@@ -40,8 +93,9 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
             await db.commit()
 
     if not project:
+        title = prompt[:50] + ("..." if len(prompt) > 50 else "")
         project = Project(
-            title=prompt[:50] + ("..." if len(prompt) > 50 else ""),
+            title=title,
             prompt=prompt,
             status="generating",
         )
@@ -51,42 +105,88 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
 
     project_id = project.id
 
+    # Save user message
+    await _save_message(db, project_id, "user", prompt)
+
+    # Build history dicts
+    history_dicts = _history_to_dicts(request.history)
+    current_code = request.current_code or (project.generated_code if project.generated_code else None)
+    model = request.model or None
+
     if request.stream:
         return StreamingResponse(
-            _stream_generator(prompt, project_id),
+            _stream_generator(prompt, project_id, current_code, history_dicts, model),
             media_type="text/event-stream",
             headers={
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-cache, no-transform",
                 "Connection": "keep-alive",
                 "X-Accel-Buffering": "no",
+                "Content-Encoding": "identity",
             },
         )
     else:
         # Non-streaming response
-        code = await code_generator.generate(prompt)
-        html_content = code_generator.wrap_preview(code)
+        try:
+            code = await code_generator.generate(
+                prompt, current_code=current_code, history=history_dicts, model=model
+            )
+            html_content = code_generator.wrap_preview(code)
 
-        project.generated_code = code
-        project.html_content = html_content
-        project.status = "completed"
-        project.updated_at = datetime.now(timezone.utc)
-        await db.commit()
+            # Update project
+            async with async_session() as session:
+                result = await session.execute(select(Project).where(Project.id == project_id))
+                proj = result.scalars().first()
+                if proj:
+                    proj.generated_code = code
+                    proj.html_content = html_content
+                    proj.status = "completed"
+                    proj.updated_at = datetime.now(timezone.utc)
+                    await session.commit()
 
-        return ChatResponse(
-            success=True,
-            message="Code generated successfully",
-            code=code,
-            html_content=html_content,
-            project_id=project.id,
-        )
+                # Save assistant message
+                await _save_message(session, project_id, "assistant", code)
+
+                # Create revision
+                rev_num = await _create_revision(
+                    session, project_id, prompt, code, html_content,
+                    model or "default"
+                )
+
+            return ChatResponse(
+                success=True,
+                message="Code generated successfully",
+                code=code,
+                html_content=html_content,
+                project_id=project_id,
+                revision_number=rev_num,
+            )
+        except Exception as e:
+            logger.error("Non-streaming generation error: {error}".format(error=e))
+            # Failure protection: return current_code if available
+            protected_code = current_code or ""
+            return ChatResponse(
+                success=False,
+                message="Generation failed: {error}".format(error=str(e)),
+                code=protected_code,
+                html_content=code_generator.wrap_preview(protected_code) if protected_code else "",
+                project_id=project_id,
+            )
 
 
-async def _stream_generator(prompt: str, project_id: int):
+async def _stream_generator(
+    prompt: str,
+    project_id: int,
+    current_code: Optional[str],
+    history: Optional[List[Dict[str, str]]],
+    model: Optional[str],
+):
     """SSE stream generator. Uses its own DB session."""
     full_code = ""
     try:
-        async for chunk in code_generator.generate_stream(prompt):
-            yield f"data: {chunk}\n\n"
+        async for chunk in code_generator.generate_stream(
+            prompt, current_code=current_code, history=history, model=model
+        ):
+            yield "data: {chunk}\n\n".format(chunk=chunk)
             # Accumulate code from done event
             try:
                 data = json.loads(chunk)
@@ -94,11 +194,15 @@ async def _stream_generator(prompt: str, project_id: int):
                     full_code = data.get("content", "")
                 elif data.get("type") == "chunk":
                     full_code += data.get("content", "")
+                elif data.get("type") == "error":
+                    # LLM error with protection - content is current_code
+                    full_code = data.get("content", "")
             except json.JSONDecodeError:
                 pass
 
         # Update project with final code using a fresh session
         html_content = code_generator.wrap_preview(full_code)
+        revision_number = None
         async with async_session() as session:
             result = await session.execute(select(Project).where(Project.id == project_id))
             project = result.scalars().first()
@@ -109,14 +213,26 @@ async def _stream_generator(prompt: str, project_id: int):
                 project.updated_at = datetime.now(timezone.utc)
                 await session.commit()
 
-        yield f"data: {json.dumps({'type': 'project', 'project_id': project_id, 'status': 'completed'})}\n\n"
+            # Save assistant message
+            await _save_message(session, project_id, "assistant", full_code)
+
+            # Create revision
+            revision_number = await _create_revision(
+                session, project_id, prompt, full_code, html_content,
+                model or "default"
+            )
+
+        result_data = {"type": "project", "project_id": project_id, "status": "completed"}
+        if revision_number:
+            result_data["revision_number"] = revision_number
+        yield "data: {data}\n\n".format(data=json.dumps(result_data))
 
     except Exception as e:
-        logger.error(f"Stream generation error: {e}")
+        logger.error("Stream generation error: {error}".format(error=e))
         error_msg = json.dumps({"type": "error", "message": str(e)})
-        yield f"data: {error_msg}\n\n"
+        yield "data: {msg}\n\n".format(msg=error_msg)
 
-        # Update project status to error
+        # Update project status to error, but preserve existing code
         try:
             async with async_session() as session:
                 result = await session.execute(select(Project).where(Project.id == project_id))
@@ -124,6 +240,7 @@ async def _stream_generator(prompt: str, project_id: int):
                 if project:
                     project.status = "error"
                     project.updated_at = datetime.now(timezone.utc)
+                    # Do NOT overwrite generated_code - protect existing code
                     await session.commit()
         except Exception:
             pass

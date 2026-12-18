@@ -1,6 +1,6 @@
 """Pydantic schemas for request/response validation."""
 from pydantic import BaseModel, Field
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Dict
 from datetime import datetime
 
 
@@ -38,11 +38,19 @@ class ProjectResponse(BaseModel):
 
 # ---- Chat Schemas ----
 
+class HistoryMessage(BaseModel):
+    role: str = Field(..., description="Message role: user or assistant")
+    content: str = Field(..., description="Message content")
+
+
 class ChatRequest(BaseModel):
     prompt: str = Field(..., min_length=1, description="Natural language description of the app to generate")
     project_id: Optional[int] = None
     template_id: Optional[int] = None
     stream: bool = True
+    current_code: Optional[str] = Field(None, description="Current HTML code for iterative modification")
+    history: Optional[List[HistoryMessage]] = Field(None, description="Conversation history for iterative edits")
+    model: Optional[str] = Field(None, description="Model to use (defaults to LLM_MODEL)")
 
 
 class ChatResponse(BaseModel):
@@ -51,6 +59,7 @@ class ChatResponse(BaseModel):
     code: str = ""
     html_content: str = ""
     project_id: Optional[int] = None
+    revision_number: Optional[int] = None
 
 
 # ---- Preview Schemas ----
@@ -81,6 +90,53 @@ class TemplateResponse(BaseModel):
 
 class TemplateListResponse(BaseModel):
     templates: List[TemplateResponse]
+    total: int
+
+
+# ---- Revision Schemas ----
+
+class RevisionResponse(BaseModel):
+    id: int
+    project_id: int
+    revision_number: int
+    prompt: str
+    generated_code: str = ""
+    html_content: str = ""
+    model: str = ""
+    created_at: Optional[str] = None
+
+
+class RevisionListResponse(BaseModel):
+    revisions: List[RevisionResponse]
+    total: int
+
+
+# ---- Message Schemas ----
+
+class MessageResponse(BaseModel):
+    id: int
+    project_id: int
+    role: str
+    content: str
+    created_at: Optional[str] = None
+
+
+class MessageListResponse(BaseModel):
+    messages: List[MessageResponse]
+    total: int
+
+
+# ---- Model Schemas ----
+
+class ModelInfo(BaseModel):
+    id: str
+    name: str
+    is_default: bool = False
+
+
+class ModelListResponse(BaseModel):
+    models: List[ModelInfo]
+    default_model: str
     total: int
 
 

@@ -1,11 +1,23 @@
-"""Projects router - CRUD operations."""
+"""Projects router - CRUD operations + revisions + html + messages.
+
+Key upgrades v2:
+- GET /projects/{id}/revisions - version history
+- GET /projects/{id}/html - share link (HTMLResponse)
+- GET /projects/{id}/messages - session recovery
+- Python 3.9 compatible
+"""
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import HTMLResponse
 from typing import List
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.models import Project
-from app.schemas import ProjectCreate, ProjectUpdate, ProjectResponse
+from app.models import Project, ProjectRevision, ChatMessage
+from app.schemas import (
+    ProjectCreate, ProjectUpdate, ProjectResponse,
+    RevisionResponse, RevisionListResponse,
+    MessageResponse, MessageListResponse,
+)
 
 router = APIRouter()
 
@@ -41,7 +53,7 @@ async def get_project(project_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail=f"Project {project_id} not found")
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
     return ProjectResponse(**project.to_dict())
 
 
@@ -53,7 +65,7 @@ async def update_project(
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail=f"Project {project_id} not found")
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
 
     update_data = data.model_dump(exclude_unset=True)
     for key, value in update_data.items():
@@ -70,8 +82,77 @@ async def delete_project(project_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalars().first()
     if not project:
-        raise HTTPException(status_code=404, detail=f"Project {project_id} not found")
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
 
     await db.delete(project)
     await db.commit()
-    return {"success": True, "message": f"Project {project_id} deleted"}
+    return {"success": True, "message": "Project {id} deleted".format(id=project_id)}
+
+
+# ---- Revision Endpoints ----
+
+@router.get("/projects/{project_id}/revisions", response_model=RevisionListResponse)
+async def get_revisions(project_id: int, db: AsyncSession = Depends(get_db)):
+    """Get version history (revisions) for a project."""
+    # Verify project exists
+    result = await db.execute(select(Project).where(Project.id == project_id))
+    project = result.scalars().first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
+
+    # Get all revisions ordered by revision_number
+    result = await db.execute(
+        select(ProjectRevision)
+        .where(ProjectRevision.project_id == project_id)
+        .order_by(ProjectRevision.revision_number.desc())
+    )
+    revisions = result.scalars().all()
+    return RevisionListResponse(
+        revisions=[RevisionResponse(**r.to_dict()) for r in revisions],
+        total=len(revisions),
+    )
+
+
+# ---- HTML Share Endpoint ----
+
+@router.get("/projects/{project_id}/html", response_class=HTMLResponse)
+async def get_project_html(project_id: int, db: AsyncSession = Depends(get_db)):
+    """Get project HTML content for sharing/preview.
+
+    Returns the HTML content directly as an HTMLResponse,
+    suitable for iframe embedding or direct sharing.
+    """
+    result = await db.execute(select(Project).where(Project.id == project_id))
+    project = result.scalars().first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
+
+    html = project.html_content or project.generated_code or ""
+    if not html:
+        raise HTTPException(status_code=404, detail="No HTML content found for project {id}".format(id=project_id))
+
+    return HTMLResponse(content=html, status_code=200)
+
+
+# ---- Messages Endpoint (Session Recovery) ----
+
+@router.get("/projects/{project_id}/messages", response_model=MessageListResponse)
+async def get_project_messages(project_id: int, db: AsyncSession = Depends(get_db)):
+    """Get chat message history for session recovery."""
+    # Verify project exists
+    result = await db.execute(select(Project).where(Project.id == project_id))
+    project = result.scalars().first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
+
+    # Get all messages ordered by id (chronological)
+    result = await db.execute(
+        select(ChatMessage)
+        .where(ChatMessage.project_id == project_id)
+        .order_by(ChatMessage.id)
+    )
+    messages = result.scalars().all()
+    return MessageListResponse(
+        messages=[MessageResponse(**m.to_dict()) for m in messages],
+        total=len(messages),
+    )

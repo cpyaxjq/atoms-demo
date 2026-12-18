@@ -165,12 +165,31 @@ def weather_dashboard():
     return _wrap("天气面板", body, css, js)
 
 
+def game_2048():
+    body = """<div class="container"><h1>2048</h1><div class="info"><div class="score-box"><span class="label">分数</span><span class="value" id="score">0</span></div><div class="score-box"><span class="label">最高</span><span class="value" id="best">0</span></div><button id="newgame" onclick="newGame()">新游戏</button></div><div class="game-over" id="gameOver"><p id="gameOverText">游戏结束!</p><button onclick="newGame()">再来一局</button></div><div class="board" id="board"></div><p class="hint">使用方向键或滑动屏幕操作</p></div>"""
+    css = """body{font-family:'Segoe UI',Arial,sans-serif;background:#faf8ef;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.container{width:400px;max-width:100%}h1{font-size:3rem;color:#776e65;font-weight:800;margin:0 0 12px}.info{display:flex;gap:8px;align-items:center;margin-bottom:16px}.score-box{background:#bbada0;color:#fff;border-radius:6px;padding:6px 16px;text-align:center;min-width:80px}.score-box .label{display:block;font-size:.7rem;text-transform:uppercase;opacity:.7}.score-box .value{font-size:1.3rem;font-weight:700}#newgame{margin-left:auto;background:#8f7a66;color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:1rem;cursor:pointer;font-weight:600;transition:all .2s}#newgame:hover{background:#9f8b77}.board{background:#bbada0;border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative}.tile{background:#cdc1b4;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700;aspect-ratio:1;transition:all .12s ease}.t2{background:#eee4da;color:#776e65}.t4{background:#ede0c8;color:#776e65}.t8{background:#f2b179;color:#fff}.t16{background:#f59563;color:#fff}.t32{background:#f67c5f;color:#fff}.t64{background:#f65e3b;color:#fff}.t128{background:#edcf72;color:#fff;font-size:1.5rem}.t256{background:#edcc61;color:#fff;font-size:1.5rem}.t512{background:#edc850;color:#fff;font-size:1.5rem}.t1024{background:#edc53f;color:#fff;font-size:1.2rem}.t2048{background:#edc22e;color:#fff;font-size:1.2rem;box-shadow:0 0 20px rgba(237,194,46,.6)}.game-over{display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(238,228,218,.9);border-radius:8px;flex-direction:column;align-items:center;justify-content:center;z-index:10}.game-over.show{display:flex}.game-over p{font-size:2rem;font-weight:800;color:#776e65;margin-bottom:16px}.game-over button{background:#8f7a66;color:#fff;border:none;border-radius:6px;padding:10px 24px;font-size:1.1rem;cursor:pointer;font-weight:600}.hint{text-align:center;color:#bbada0;font-size:.85rem;margin-top:16px}"""
+    js = """let grid,score,best=+localStorage.getItem("best2048")||0,won=false;
+const N=4,board=document.getElementById("board"),scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),overEl=document.getElementById("gameOver"),overText=document.getElementById("gameOverText");
+const colors={0:"",2:"t2",4:"t4",8:"t8",16:"t16",32:"t32",64:"t64",128:"t128",256:"t256",512:"t512",1024:"t1024",2048:"t2048"};
+function newGame(){grid=Array.from({length:N},()=>Array(N).fill(0));score=0;won=false;overEl.classList.remove("show");addTile();addTile();render()}
+function addTile(){let empty=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!grid[r][c])empty.push([r,c]);if(!empty.length)return;const[r,c]=empty[Math.floor(Math.random()*empty.length)];grid[r][c]=Math.random()<0.9?2:4}
+function render(){board.innerHTML="";for(let r=0;r<N;r++)for(let c=0;c<N;c++){const v=grid[r][c];const d=document.createElement("div");d.className="tile "+(colors[v]||v>2048?"t2048":"");d.textContent=v||"";board.appendChild(d)}scoreEl.textContent=score;if(score>best){best=score;localStorage.setItem("best2048",best)}bestEl.textContent=best}
+function slide(row){let arr=row.filter(x=>x);let moved=false;for(let i=0;i<arr.length-1;i++){if(arr[i]===arr[i+1]){arr[i]*=2;score+=arr[i];if(arr[i]===2048&&!won){won=true;overText.textContent="你赢了! 达到2048!";overEl.classList.add("show")}arr.splice(i+1,1)}}while(arr.length<N)arr.push(0);for(let i=0;i<N;i++)if(arr[i]!==row[i])moved=true;return{arr,moved}}
+function move(dir){let moved=false;const g=grid.map(r=>r.slice());if(dir==='left'){for(let r=0;r<N;r++){const{arr,m}=slide(g[r]);g[r]=arr;if(m)moved=true}}else if(dir==='right'){for(let r=0;r<N;r++){const{arr,m}=slide(g[r].reverse());g[r]=arr.reverse();if(m)moved=true}}else if(dir==='up'){for(let c=0;c<N;c++){let col=[g[0][c],g[1][c],g[2][c],g[3][c]];const{arr,m}=slide(col);for(let r=0;r<N;r++)g[r][c]=arr[r];if(m)moved=true}}else if(dir==='down'){for(let c=0;c<N;c++){let col=[g[3][c],g[2][c],g[1][c],g[0][c]];const{arr,m}=slide(col);for(let r=0;r<N;r++)g[3-r][c]=arr[r];if(m)moved=true}}if(moved){grid=g;addTile();render();checkGameOver()}}
+function checkGameOver(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(!grid[r][c])return;if(c<N-1&&grid[r][c]===grid[r][c+1])return;if(r<N-1&&grid[r][c]===grid[r+1][c])return}overText.textContent="游戏结束!";overEl.classList.add("show")}
+document.addEventListener("keydown",e=>{const k=e.key;if(k==='ArrowLeft'){e.preventDefault();move('left')}else if(k==='ArrowRight'){e.preventDefault();move('right')}else if(k==='ArrowUp'){e.preventDefault();move('up')}else if(k==='ArrowDown'){e.preventDefault();move('down')}});
+let tx,ty;board.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});board.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)<30&&Math.abs(dy)<30)return;if(Math.abs(dx)>Math.abs(dy))move(dx>0?'right':'left');else move(dy>0?'down':'up')},{passive:true});
+newGame()"""
+    return _wrap("2048", body, css, js)
+
+
 # ---- Prompt matching ----
 
 BUILTIN_TEMPLATES = [
     ("calculator", calculator, ["计算器", "calculator", "计算"]),
     ("todo_list", todo_list, ["待办", "todo", "任务清单", "todolist"]),
     ("snake_game", snake_game, ["贪吃蛇", "snake", "蛇"]),
+    ("game_2048", game_2048, ["2048", "二零四八"]),
     ("clock", clock, ["时钟", "clock", "时间", "实时时钟"]),
     ("paint", paint, ["画板", "paint", "画图", "绘画", "drawing"]),
     ("notes", notes, ["记事本", "notes", "笔记", "note", "备忘录"]),
@@ -193,10 +212,16 @@ def match_builtin(prompt):
 
 
 def default_page(prompt):
-    """Generate a default landing page when no template matches and no LLM."""
+    """Generate a functional fallback page when no template matches and no LLM.
+
+    Returns a valid interactive HTML page that shows the user's prompt
+    and provides useful suggestions, rather than a bare error message.
+    """
+    import html as _html_mod
+    safe_prompt = _html_mod.escape(prompt)
     return _wrap(
-        "生成应用",
-        '<div class="app"><h1>\U0001f680 Atoms-Demo</h1><p class="subtitle">您描述的应用：</p><div class="prompt-box">'+prompt+'</p><p class="hint">内置模板引擎未匹配到对应应用。<br>请配置 LLM API 以获得完整AI生成能力，或尝试以下关键词：</p><div class="keywords"><span>计算器</span><span>待办清单</span><span>贪吃蛇</span><span>时钟</span><span>画板</span><span>记事本</span><span>问答</span><span>番茄钟</span><span>颜色选择器</span><span>表单</span><span>天气</span></div></div>',
-        'body{font-family:sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:24px;padding:48px;max-width:560px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}h1{font-size:2.2rem;color:#333;margin-bottom:16px}.subtitle{color:#888;font-size:1rem;margin-bottom:8px}.prompt-box{background:#f5f5f5;border-radius:12px;padding:16px;margin:12px 0 24px;color:#555;font-size:1.1rem}.hint{color:#999;font-size:.9rem;line-height:1.8;margin-bottom:20px}.keywords{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.keywords span{padding:6px 16px;background:#f0f4ff;color:#667eea;border-radius:20px;font-size:.85rem;cursor:pointer;transition:all .2s}.keywords span:hover{background:#667eea;color:#fff}',
-        ''
+        "Atoms-Demo",
+        '<div class="app"><div class="icon">\U0001f680</div><h1>Atoms-Demo</h1><div class="prompt-section"><p class="label">您的需求：</p><div class="prompt-box">'+safe_prompt+'</div></div><div class="status"><p>\u26a0\ufe0f 未匹配到内置模板，已生成通用页面。</p><p class="sub">配置 LLM API 后可生成任意应用，或尝试以下模板：</p></div><div class="keywords"><span onclick="alert(\'在输入框输入: 计算器\')">计算器</span><span onclick="alert(\'在输入框输入: 待办\')">待办清单</span><span onclick="alert(\'在输入框输入: 2048\')">2048</span><span onclick="alert(\'在输入框输入: 贪吃蛇\')">贪吃蛇</span><span onclick="alert(\'在输入框输入: 时钟\')">时钟</span><span onclick="alert(\'在输入框输入: 画板\')">画板</span><span onclick="alert(\'在输入框输入: 记事本\')">记事本</span><span onclick="alert(\'在输入框输入: 问答\')">问答</span><span onclick="alert(\'在输入框输入: 番茄\')">番茄钟</span><span onclick="alert(\'在输入框输入: 颜色\')">颜色选择器</span><span onclick="alert(\'在输入框输入: 表单\')">表单</span><span onclick="alert(\'在输入框输入: 天气\')">天气</span></div><div class="demo"><h2>\u2728 演示计数器</h2><button id="counter" onclick="this.textContent=\'+1 (已点击 \'+(++cnt)+\' 次)\'">+1 点击</button></div></div>',
+        'body{font-family:sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:24px;padding:40px;max-width:580px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}.icon{font-size:3rem;margin-bottom:8px}h1{font-size:2rem;color:#333;margin-bottom:24px}.prompt-section{margin-bottom:20px}.label{color:#888;font-size:.85rem;margin-bottom:6px}.prompt-box{background:#f5f5f5;border-radius:12px;padding:16px;color:#555;font-size:1.05rem;word-break:break-all}.status{margin-bottom:20px}.status p{color:#e67e22;font-size:.95rem;margin:4px 0}.status .sub{color:#999;font-size:.85rem}.keywords{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:24px}.keywords span{padding:6px 16px;background:#f0f4ff;color:#667eea;border-radius:20px;font-size:.85rem;cursor:pointer;transition:all .2s}.keywords span:hover{background:#667eea;color:#fff;transform:translateY(-2px)}.demo{border-top:1px solid #eee;padding-top:20px}.demo h2{font-size:1.1rem;color:#555;margin-bottom:12px}#counter{padding:12px 32px;background:#667eea;color:#fff;border:none;border-radius:12px;font-size:1rem;cursor:pointer;font-weight:600;transition:all .2s}#counter:hover{background:#5568d3;transform:translateY(-2px)}',
+        'let cnt=0;'
     )

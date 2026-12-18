@@ -13,16 +13,22 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./data/atoms.db"
 
     # LLM API (OpenAI-compatible)
-    llm_api_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
+    llm_api_base_url: str = "https://vista.techstar.com.cn:30096/v1"
     llm_api_key: str = ""
-    llm_model: str = "glm-4-flash"
+    llm_model: str = "glm-5.4"
+
+    # SSL verification for LLM API (false for self-signed certs)
+    llm_verify_ssl: bool = False
+
+    # Extra models (comma-separated, e.g. "glm-5.3-flash,deepseek-flash")
+    extra_models: str = "glm-5.3-flash,deepseek-flash"
 
     # CORS
     cors_origins: str = "*"
 
     # App info
     app_name: str = "Atoms-Demo"
-    app_version: str = "1.0.0"
+    app_version: str = "2.0.0"
 
     class Config:
         env_file = ".env"
@@ -37,6 +43,22 @@ class Settings(BaseSettings):
     @property
     def llm_enabled(self) -> bool:
         return bool(self.llm_api_key)
+
+    @property
+    def extra_model_list(self) -> List[str]:
+        """Parse EXTRA_MODELS into a list of model names."""
+        if not self.extra_models:
+            return []
+        return [m.strip() for m in self.extra_models.split(",") if m.strip()]
+
+    @property
+    def all_models(self) -> List[str]:
+        """All available models: default model + extra models (deduplicated)."""
+        models = [self.llm_model]
+        for m in self.extra_model_list:
+            if m not in models:
+                models.append(m)
+        return models
 
 
 settings = Settings()

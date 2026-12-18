@@ -94,9 +94,17 @@ SEED_TEMPLATES = [
         "name": "天气面板",
         "description": "天气信息展示面板，含搜索、详情和5日预报",
         "category": "工具",
-        "icon": "🌤️",
+        "icon": "\U0001f325\ufe0f",
         "prompt_template": "创建一个天气信息面板，支持城市搜索、天气详情展示和5日预报",
         "default_code_func": "weather_dashboard",
+    },
+    {
+        "name": "2048游戏",
+        "description": "经典2048数字益智游戏，滑动合并相同数字",
+        "category": "游戏",
+        "icon": "\U0001f9e0",
+        "prompt_template": "创建一个2048游戏，支持键盘和触屏操作，分数记录",
+        "default_code_func": "game_2048",
     },
 ]
 
