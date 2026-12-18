@@ -8,6 +8,8 @@ import { Share2, History } from 'lucide-react'
 
 function ProjectCard({ project, onOpen, onDelete, onShare, onHistory }) {
   const date = new Date(project.createdAt).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+  const hasCode = !!(project.generatedCode || project.generated_code || project.htmlContent)
+  const codeLength = (project.generatedCode || project.generated_code || project.htmlContent || '').length
   return (
     <motion.div layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
       className="group relative bg-surface-hover rounded-xl border border-border hover:border-border-hover p-4 transition-all cursor-pointer"
@@ -16,16 +18,23 @@ function ProjectCard({ project, onOpen, onDelete, onShare, onHistory }) {
         <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
           <Code2 className="w-5 h-5 text-primary" />
         </div>
-        <button onClick={(e) => { e.stopPropagation(); onDelete(project.id) }}
-          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-content-subtle hover:text-red-500 hover:bg-red-500/10 transition-all">
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          {hasCode && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-500 font-medium">
+              {codeLength > 1000 ? `${Math.round(codeLength / 1024 * 10) / 10}KB` : `${codeLength}B`}
+            </span>
+          )}
+          <button onClick={(e) => { e.stopPropagation(); onDelete(project.id) }}
+            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-content-subtle hover:text-red-500 hover:bg-red-500/10 transition-all">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
       <h3 className="text-sm font-semibold text-content mb-1 truncate">{project.name}</h3>
       <p className="text-xs text-content-muted line-clamp-2 mb-3">{project.description || project.prompt || '无描述'}</p>
       <div className="flex items-center gap-3 text-xs text-content-subtle">
         <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{date}</span>
-        {project.files?.length > 0 && <span className="flex items-center gap-1"><Code2 className="w-3 h-3" />{project.files.length} 文件</span>}
+        {hasCode && <span className="flex items-center gap-1"><Code2 className="w-3 h-3" />已生成</span>}
       </div>
       {/* Quick actions */}
       <div className="flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">

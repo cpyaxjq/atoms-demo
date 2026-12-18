@@ -7,6 +7,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useChatStore } from '../store/chatStore'
 import { useGenerationStore } from '../store/generationStore'
 import { useThemeStore } from '../store/themeStore'
+import { useEditorStore } from '../store/editorStore'
 import { guessLanguageFromPath } from '../api/client'
 
 /**
@@ -14,13 +15,22 @@ import { guessLanguageFromPath } from '../api/client'
  * 展示 fileTreeStore.contents[activePath]；点击文件树节点切换。
  */
 function FileViewer() {
-  const { tree, activePath, contents, loading } = useFileTreeStore()
+  const { tree, activePath, contents, loading, setContent } = useFileTreeStore()
   const { theme } = useThemeStore()
+  const { setFiles } = useEditorStore()
 
   const meta = tree.find((t) => t.path === activePath)
   const language = meta?.language || guessLanguageFromPath(activePath)
   const content = contents[activePath]
   const isLoadingFile = content === undefined && !!activePath
+
+  const handleEditorChange = (value) => {
+    if (activePath && value !== undefined) {
+      setContent(activePath, value)
+      // Sync to editorStore for preview update
+      setFiles([{ name: 'index.html', language: 'html', content: value }])
+    }
+  }
 
   return (
     <div className="flex flex-col h-full bg-surface">
@@ -28,8 +38,8 @@ function FileViewer() {
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-surface-hover shrink-0">
         <FileCode2 className="w-3.5 h-3.5 text-content-muted shrink-0" />
         <span className="text-xs text-content-muted truncate">{activePath || '未选择文件'}</span>
-        <span className="ml-auto flex items-center gap-1 text-[11px] text-content-subtle shrink-0">
-          <Eye className="w-3 h-3" />只读预览
+        <span className="ml-auto flex items-center gap-1 text-[11px] text-green-500 shrink-0">
+          <Eye className="w-3 h-3" />可编辑·实时预览
         </span>
       </div>
 
@@ -42,10 +52,11 @@ function FileViewer() {
             height="100%"
             language={language}
             value={content}
+            onChange={handleEditorChange}
             theme={theme === 'dark' ? 'vs-dark' : 'light'}
             loading={<div className="flex items-center justify-center h-full text-content-muted">加载编辑器…</div>}
             options={{
-              readOnly: true,
+              readOnly: false,
               fontSize: 13,
               fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
               fontLigatures: true,
@@ -55,7 +66,8 @@ function FileViewer() {
               tabSize: 2,
               wordWrap: 'on',
               lineNumbers: 'on',
-              renderLineHighlight: 'line',
+              renderLineHighlight: 'all',
+              cursorBlinking: 'smooth',
               smoothScrolling: true,
               padding: { top: 12, bottom: 12 },
               scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },

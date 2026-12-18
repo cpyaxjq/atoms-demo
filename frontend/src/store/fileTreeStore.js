@@ -88,4 +88,12 @@ export const useFileTreeStore = create((set, get) => ({
 
   reset: () =>
     set({ tree: [], activePath: 'index.html', count: 0, loading: false, error: null, contents: {}, projectId: null }),
+
+  /**
+   * 更新某个文件的内容（用户手动编辑时调用）。
+   * 同时同步到 editorStore，确保预览区实时更新。
+   */
+  setContent: (path, content) => {
+    set((s) => ({ contents: { ...s.contents, [path]: content } }))
+  },
 }))

@@ -125,7 +125,7 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
         </button>
 
         <a
-          href="https://gitcode.com"
+          href="https://github.com/cpyaxjq/atoms-demo"
           target="_blank"
           rel="noopener noreferrer"
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all ${
@@ -133,7 +133,7 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
           }`}
         >
           <Github className="w-5 h-5" />
-          {!collapsed && <span>GitCode</span>}
+          {!collapsed && <span>GitHub</span>}
         </a>
 
         <button

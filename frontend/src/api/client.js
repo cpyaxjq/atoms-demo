@@ -224,7 +224,7 @@ export const chatApi = {
   stream: async (prompt, options = {}) => {
     const {
       onChunk, onCode, onThink, onText, onComplete, onError, signal,
-      model, projectId, messages,
+      model, projectId, messages, currentCode,
     } = options
 
     try {
@@ -232,6 +232,7 @@ export const chatApi = {
       if (model) body.model = model
       if (projectId) body.project_id = projectId
       if (messages) body.messages = messages
+      if (currentCode) body.current_code = currentCode
 
       const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',

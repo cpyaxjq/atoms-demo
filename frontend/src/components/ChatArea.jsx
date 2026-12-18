@@ -197,6 +197,8 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
     const model = getSelectedModelId()
     const projectId = currentProjectId || currentProject?.id
     const existingMessages = useChatStore.getState().getMessagesForApi()
+    // Get current code for iterative modification
+    const currentCode = useEditorStore.getState().getAllFiles().find(f => f.name.endsWith('.html'))?.content || ''
 
     // 进入「连接中」阶段，预览区据此展示进度
     useGenerationStore.getState().setStatus('connecting', { message: '', prompt, source: '', partial: '' })
@@ -205,6 +207,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       model,
       projectId,
       messages: existingMessages,
+      currentCode: currentCode || undefined,
       onText: (chunk) => { textContent += chunk },
       onThink: (chunk) => { setThinkContent((prev) => prev + chunk) },
       onCode: (chunk) => {

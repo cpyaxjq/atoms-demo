@@ -164,7 +164,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
           {/* Model indicator */}
           {projectId && (
             <span className="text-xs text-content-subtle hidden sm:inline">
-              项目 #{projectId.slice(-6)}
+              项目 #{String(projectId).slice(-6)}
             </span>
           )}
           <span className="text-xs text-content-subtle">
@@ -189,7 +189,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
           <SplitPane
             sizes={currentSizes}
             minSizes={panels.map((_, i) => i === 0 && hasChat ? 15 : 15)}
-            onResize={setLayoutMode === 'split' ? setPanelSizes : undefined}
+            onResize={layoutMode === 'split' ? setPanelSizes : undefined}
             collapsible={collapsibleFlags}
             collapsed={collapsedFlags}
             onCollapse={handleCollapse}
@@ -380,9 +380,13 @@ export default function App() {
 
   const handleOpenProject = (project) => {
     setActiveView('chat')
-    setLayoutMode('editor-preview')
+    setLayoutMode('split')
     // Load project into chat store for session recovery
     useChatStore.getState().loadFromProject(project)
+    // Load code into editor
+    if (project.generatedCode) {
+      setFiles([{ name: 'index.html', language: 'html', content: project.generatedCode }])
+    }
   }
 
   return (
