@@ -177,11 +177,14 @@ export default function SettingsModal({ open, onClose }) {
                   <div className="space-y-1.5">
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-content-muted">
                       <Link2 className="w-3.5 h-3.5" />API 地址
+                      {settings?.api_base_url_configured && (
+                        <span className="badge badge-info ml-auto">已配置（已隐藏）</span>
+                      )}
                     </label>
                     <input
                       value={form.api_base_url}
                       onChange={(e) => setForm({ ...form, api_base_url: e.target.value })}
-                      placeholder="https://api.openai.com/v1"
+                      placeholder={settings?.api_base_url_configured ? '已配置（已隐藏），留空则不修改' : 'https://api.openai.com/v1'}
                       className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all font-mono"
                     />
                     <p className="text-[11px] text-content-subtle">OpenAI 兼容格式的 API 端点，需包含 /v1</p>

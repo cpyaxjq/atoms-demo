@@ -24,6 +24,7 @@ class LLMSettingsUpdate(BaseModel):
 
 class LLMSettingsResponse(BaseModel):
     api_base_url: str
+    api_base_url_configured: bool
     api_key_configured: bool
     api_key_preview: str
     model: str
@@ -98,7 +99,8 @@ async def get_settings():
     # 安全：绝对不回显真实 Key 的任何字符（含前8/后4），前端仅展示"已配置"。
     preview = "••••••••" if key else ""
     return LLMSettingsResponse(
-        api_base_url=llm_service.base_url,
+        api_base_url="",
+        api_base_url_configured=bool(llm_service.base_url),
         api_key_configured=bool(key),
         api_key_preview=preview,
         model=llm_service.model,
