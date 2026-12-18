@@ -119,42 +119,47 @@ function StreamingMessage({ content, thinkContent, stage }) {
 
 function WelcomeScreen({ onQuickCommand }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col items-center justify-center h-full text-center py-8">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center mb-6">
-        <Sparkles className="w-8 h-8 text-white" />
-      </div>
-      <h2 className="text-2xl font-bold gradient-text mb-2">Atoms Demo</h2>
-      <p className="text-content-muted text-sm mb-6 max-w-md">
-        用一句话描述你想要的应用，AI 会为你生成可运行的完整页面。支持实时预览和项目管理。
-      </p>
-
-      {/* 示例提示词：一键试玩，降低小白上手门槛 */}
-      <div className="w-full max-w-2xl mb-6">
-        <p className="text-xs text-content-subtle mb-2 flex items-center justify-center gap-1">
-          <Lightbulb className="w-3.5 h-3.5" />不知道做什么？点一个示例试试
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+      className="flex flex-col items-center justify-center h-full text-center py-8 aurora-bg">
+      <div className="relative z-10 flex flex-col items-center">
+        <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-primary to-accent flex items-center justify-center mb-6 shadow-glow float-animation">
+          <Sparkles className="w-10 h-10 text-white" />
+        </div>
+        <h2 className="text-3xl font-bold gradient-text-premium mb-3 tracking-tight">Atoms Demo</h2>
+        <p className="text-content-muted text-sm mb-2 max-w-md leading-relaxed">
+          用一句话描述你想要的应用，AI 会为你生成可运行的完整页面
         </p>
-        <div className="flex flex-wrap justify-center gap-2">
-          {EXAMPLE_PROMPTS.map((e) => (
-            <button key={e.label} onClick={() => onQuickCommand(e.prompt)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-content transition-all border border-border hover:border-border-hover focus-ring">
-              <span>{e.icon}</span><span>{e.label}</span>
+        <p className="text-content-subtle text-xs mb-8 max-w-md">
+          支持实时预览 · 多轮迭代 · 代码编辑 · 项目管理 · 分享链接
+        </p>
+
+        {/* 示例提示76543提示词：一键试玩，降低小白上手门槛 */}
+        <div className="w-full max-w-2xl mb-6">
+          <p className="text-xs text-content-subtle mb-3 flex items-center justify-center gap-1.5">
+            <Lightbulb className="w-3.5 h-3.5" />不知道做什么？F？点一个示例试试
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {EXAMPLE_PROMPTS.map((e) => (
+              <button key={e.label} onClick={() => onQuickCommand(e.prompt)}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-primary transition-all border border-border hover:border-primary/30 focus-ring card-hover">
+                <span className="text-base">{e.icon}</span><span>{e.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl w-full">
+          {QUICK_COMMANDS.map((cmd) => (
+            <button key={cmd.label} onClick={() => onQuickCommand(cmd.prompt)}
+              className="flex items-center gap-2.5 px-4 py-3.5 rounded-xl bg-surface-hover hover:bg-surface-active border border-border hover:border-primary/30 text-left transition-all group focus-ring card-hover">
+              <span className="text-xl shrink-0">{cmd.icon}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-content group-hover:text-primary transition-colors">{cmd.label}</p>
+                <p className="text-xs text-content-subtle truncate">{cmd.prompt}</p>
+              </div>
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl w-full">
-        {QUICK_COMMANDS.map((cmd) => (
-          <button key={cmd.label} onClick={() => onQuickCommand(cmd.prompt)}
-            className="flex items-center gap-2 px-4 py-3 rounded-xl bg-surface-hover hover:bg-surface-active border border-border hover:border-border-hover text-left transition-all group focus-ring">
-            <span className="text-xl">{cmd.icon}</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-content group-hover:text-primary transition-colors">{cmd.label}</p>
-              <p className="text-xs text-content-subtle truncate">{cmd.prompt}</p>
-            </div>
-          </button>
-        ))}
       </div>
     </motion.div>
   )

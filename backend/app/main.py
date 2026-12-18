@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import init_db
-from app.routers import health, chat, projects, preview, templates, models
+from app.routers import health, chat, projects, preview, templates, models, settings as settings_router
 
 # Setup logging
 logging.basicConfig(
@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
     logger.info("Default model: {model}".format(model=settings.llm_model))
     logger.info("Available models: {models}".format(models=", ".join(settings.all_models)))
     await init_db()
+    settings_router.init_settings()
     logger.info("Database initialized")
     yield
     logger.info("Shutting down")
@@ -51,6 +52,7 @@ app.include_router(projects.router, prefix="/api", tags=["projects"])
 app.include_router(preview.router, prefix="/api", tags=["preview"])
 app.include_router(templates.router, prefix="/api", tags=["templates"])
 app.include_router(models.router, prefix="/api", tags=["models"])
+app.include_router(settings_router.router, prefix="/api", tags=["settings"])
 
 
 @app.get("/")

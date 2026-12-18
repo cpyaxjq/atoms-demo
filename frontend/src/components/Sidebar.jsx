@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   MessageSquare,
@@ -10,9 +10,11 @@ import {
   Sparkles,
   ChevronLeft,
   Plus,
+  Settings,
 } from 'lucide-react'
 import { useThemeStore } from '../store/themeStore'
 import { useChatStore } from '../store/chatStore'
+import SettingsModal from './SettingsModal'
 
 const NAV_ITEMS = [
   { id: 'chat', label: 'AI 对话', icon: MessageSquare },
@@ -23,8 +25,10 @@ const NAV_ITEMS = [
 export default function Sidebar({ activeView, setActiveView, collapsed, setCollapsed, onNewChat }) {
   const { theme, toggleTheme } = useThemeStore()
   const { messages } = useChatStore()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
+    <React.Fragment>
     <motion.aside
       initial={false}
       animate={{ width: collapsed ? 64 : 280 }}
@@ -115,6 +119,16 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
       {/* Bottom: Theme toggle + links */}
       <div className="p-3 border-t border-border space-y-1 shrink-0">
         <button
+          onClick={() => setSettingsOpen(true)}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all focus-ring ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          <Settings className="w-5 h-5" />
+          {!collapsed && <span>模型设置</span>}
+        </button>
+
+        <button
           onClick={toggleTheme}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all focus-ring ${
             collapsed ? 'justify-center' : ''
@@ -146,6 +160,9 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
           {!collapsed && <span>收起侧栏</span>}
         </button>
       </div>
-    </motion.aside>
+      </motion.aside>
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </React.Fragment>
   )
 }
