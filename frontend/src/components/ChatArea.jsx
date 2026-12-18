@@ -85,32 +85,89 @@ function MessageBubble({ message, onRetry, onUseExample }) {
   )
 }
 
-function StreamingMessage({ content, thinkContent, stage }) {
+function StreamingMessage({ content, thinkContent, genStatus }) {
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const codeLen = (content || '').length
+  const thinkLen = (thinkContent || '').length
+
+  // 阶段：0 准备 / 1 思考 / 2 编写
+  let phase = 0
+  if (genStatus === 'streaming' && codeLen > 0) phase = 2
+  else if (genStatus === 'streaming' || thinkLen > 0) phase = 1
+
+  // 进度估算：准备 6% → 思考上限 34% → 编写按已生成字数增长，上限 96%
+  let progress = 6
+  if (phase === 1) progress = Math.min(34, 12 + thinkLen / 60)
+  if (phase === 2) progress = Math.min(96, 36 + codeLen / 260)
+
+  const steps = ['准备', '思考', '编写']
+  const stageLabel = phase === 0 ? '正在连接模型…' : phase === 1 ? '模型思考中…' : '正在编写页面代码…'
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, '0')
+  const ss = String(elapsed % 60).padStart(2, '0')
+
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3 flex-row">
       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br from-primary to-accent">
         <Sparkles className="w-4 h-4 text-white" />
       </div>
       <div className="flex-1 min-w-0 max-w-[85%]">
-        <div className="rounded-xl px-4 py-3 bg-surface-hover text-content">
-          <div className="flex items-center gap-2 mb-2">
+        <div className="rounded-xl px-4 py-3 bg-surface-hover text-content border border-border/60">
+          {/* 顶部：阶段状态 + 计时 */}
+          <div className="flex items-center gap-2 mb-2.5">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
             </span>
-            <p className="text-sm text-content-muted">{stage || '正在生成代码...'}</p>
+            <p className="text-sm text-content font-medium">{stageLabel}</p>
+            <span className="ml-auto text-xs text-content-subtle tabular-nums">{mm}:{ss}</span>
           </div>
-          {thinkContent && (
-            <div className="mb-2 text-xs text-content-subtle italic opacity-70 max-h-20 overflow-hidden">
-              <pre className="whitespace-pre-wrap break-all">{thinkContent.slice(-150)}</pre>
+
+          {/* 步骤指示 */}
+          <div className="flex items-center gap-2 mb-2.5">
+            {steps.map((s, i) => (
+              <div key={s} className="flex items-center gap-1.5">
+                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                  i <= phase ? 'bg-primary text-white' : 'bg-surface-active text-content-subtle'
+                }`}>{i < phase ? '✓' : i + 1}</span>
+                <span className={`text-xs ${i <= phase ? 'text-content' : 'text-content-subtle'}`}>{s}</span>
+                {i < steps.length - 1 && <span className={`w-4 h-px ${i < phase ? 'bg-primary' : 'bg-border'}`} />}
+              </div>
+            ))}
+          </div>
+
+          {/* 进度条 */}
+          <div className="h-1.5 rounded-full bg-surface-active overflow-hidden mb-2.5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          {/* 实时字数统计 */}
+          <div className="flex items-center gap-3 text-xs text-content-subtle mb-2">
+            {thinkLen > 0 && <span>思考 {thinkLen} 字符</span>}
+            {codeLen > 0 && <span className="text-primary font-medium">已生成 {codeLen} 字符</span>}
+            {codeLen === 0 && thinkLen === 0 && <span>等待模型响应…</span>}
+          </div>
+
+          {/* 思考片段（尚未开始输出代码时折叠展示） */}
+          {thinkContent && codeLen === 0 && (
+            <div className="text-xs text-content-subtle italic opacity-70 truncate mb-2">
+              {thinkContent.slice(-120)}
             </div>
           )}
-          {content && (
+
+          {/* 代码尾部预览 */}
+          {codeLen > 0 && (
             <div className="code-block text-xs text-content-subtle bg-surface-active rounded-lg p-3 max-h-32 overflow-hidden">
               <pre className="whitespace-pre-wrap break-all">{content.slice(-200)}</pre>
             </div>
           )}
-          <div className="loading-dots mt-2"><span></span><span></span><span></span></div>
         </div>
       </div>
     </motion.div>
@@ -133,10 +190,10 @@ function WelcomeScreen({ onQuickCommand }) {
           支持实时预览 · 多轮迭代 · 代码编辑 · 项目管理 · 分享链接
         </p>
 
-        {/* 示例提示76543提示词：一键试玩，降低小白上手门槛 */}
+        {/* 示例提示词：一键试玩，降低小白上手门槛 */}
         <div className="w-full max-w-2xl mb-6">
           <p className="text-xs text-content-subtle mb-3 flex items-center justify-center gap-1.5">
-            <Lightbulb className="w-3.5 h-3.5" />不知道做什么？F？点一个示例试试
+            <Lightbulb className="w-3.5 h-3.5" />不知道做什么？点一个示例试试
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             {EXAMPLE_PROMPTS.map((e) => (
@@ -316,11 +373,6 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
   const handleKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }
 
   const projectId = currentProjectId || currentProject?.id
-  const stageText = genStatus === 'connecting'
-    ? '已连接，正在理解你的需求…'
-    : genStatus === 'streaming'
-      ? '正在生成页面，即将呈现…'
-      : '正在生成代码…'
 
   return (
     <div className="flex flex-col h-full">
@@ -362,7 +414,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} onRetry={handleSend} onUseExample={handleSend} />
         ))}
-        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} stage={stageText} />}
+        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} genStatus={genStatus} />}
         <div ref={messagesEndRef} />
       </div>
 
