@@ -141,7 +141,7 @@ function WelcomeScreen({ onQuickCommand }) {
           <div className="flex flex-wrap justify-center gap-2">
             {EXAMPLE_PROMPTS.map((e) => (
               <button key={e.label} onClick={() => onQuickCommand(e.prompt)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-primary transition-all border border-border hover:border-primary/30 focus-ring card-hover">
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-primary transition-all border border-border/50 hover:border-primary/40 focus-ring card-hover">
                 <span className="text-base">{e.icon}</span><span>{e.label}</span>
               </button>
             ))}
@@ -151,7 +151,7 @@ function WelcomeScreen({ onQuickCommand }) {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl w-full">
           {QUICK_COMMANDS.map((cmd) => (
             <button key={cmd.label} onClick={() => onQuickCommand(cmd.prompt)}
-              className="flex items-center gap-2.5 px-4 py-3.5 rounded-xl bg-surface-hover hover:bg-surface-active border border-border hover:border-primary/30 text-left transition-all group focus-ring card-hover">
+              className="flex items-center gap-2.5 px-4 py-3.5 rounded-xl bg-surface-hover hover:bg-surface-active border border-border/50 hover:border-primary/40 text-left transition-all group focus-ring card-hover min-h-[72px]">
               <span className="text-xl shrink-0">{cmd.icon}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-content group-hover:text-primary transition-colors">{cmd.label}</p>
@@ -369,10 +369,10 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       {/* Input area */}
       <div className="border-t border-border p-3 sm:p-4 shrink-0">
         {messages.length === 0 && !isStreaming && (
-          <div className="flex flex-wrap gap-2 mb-3">
+          <div className="flex flex-wrap gap-2 mb-2.5">
             {QUICK_COMMANDS.map((cmd) => (
               <button key={cmd.label} onClick={() => handleSend(cmd.prompt)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-content transition-all border border-border hover:border-border-hover focus-ring">
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-content transition-all border border-border/50 hover:border-border-hover focus-ring">
                 <span>{cmd.icon}</span><span>{cmd.label}</span>
               </button>
             ))}

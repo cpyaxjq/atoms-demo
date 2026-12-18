@@ -45,7 +45,7 @@ function ProgressCard({ stage }) {
 // 示例提示词按钮组
 function ExampleChips({ onUseExample }) {
   return (
-    <div className="flex flex-wrap justify-center gap-2 mt-4 max-w-md">
+    <div className="flex flex-wrap justify-center gap-2 mt-3 max-w-md">
       {EXAMPLE_PROMPTS.slice(0, 4).map((e) => (
         <button
           key={e.label}
@@ -240,11 +240,11 @@ export default function PreviewArea({ onRequestGenerate }) {
     // 空态：首次进入，给明确的引导 + 一键示例，绝不空白
     body = (
       <div className="text-center max-w-md">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow float-animation">
+        <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow float-animation">
           <Sparkles className="w-8 h-8 text-white" />
         </div>
         <p className="text-sm font-semibold text-content mb-1">还没有可预览的页面</p>
-        <p className="text-xs text-content-muted mb-2">在左侧描述你想要的应用，或点一个示例直接开始</p>
+        <p className="text-xs text-content-muted mb-1">在左侧描述你想要的应用，或点一个示例直接开始</p>
         <ExampleChips onUseExample={handleUseExample} />
       </div>
     )
