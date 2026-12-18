@@ -33,6 +33,11 @@ export default {
           hover: 'rgb(var(--accent-hover) / <alpha-value>)',
         },
       },
+      boxShadow: {
+        glow: '0 0 40px rgb(var(--primary) / 0.35)',
+        'glow-sm': '0 0 20px rgb(var(--primary) / 0.25)',
+        card: '0 1px 2px rgba(0,0,0,0.10), 0 12px 32px -12px rgba(0,0,0,0.45)',
+      },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],

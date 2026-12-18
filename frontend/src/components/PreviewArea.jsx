@@ -240,7 +240,7 @@ export default function PreviewArea({ onRequestGenerate }) {
     // 空态：首次进入，给明确的引导 + 一键示例，绝不空白
     body = (
       <div className="text-center max-w-md">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow float-animation">
           <Sparkles className="w-8 h-8 text-white" />
         </div>
         <p className="text-sm font-semibold text-content mb-1">还没有可预览的页面</p>

@@ -355,7 +355,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       </div>
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4 min-w-0">
         {messages.length === 0 && !isStreaming && (
           <WelcomeScreen onQuickCommand={handleSend} />
         )}
@@ -367,7 +367,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       </div>
 
       {/* Input area */}
-      <div className="border-t border-border p-4 shrink-0">
+      <div className="border-t border-border p-3 sm:p-4 shrink-0">
         {messages.length === 0 && !isStreaming && (
           <div className="flex flex-wrap gap-2 mb-3">
             {QUICK_COMMANDS.map((cmd) => (
@@ -381,7 +381,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         <div className="relative flex items-end gap-2 bg-surface-hover rounded-xl border border-border focus-within:border-primary transition-colors">
           <textarea ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown}
             placeholder="描述你想要构建的应用... (Enter发送, Shift+Enter换行)" rows={1}
-            className="flex-1 bg-transparent px-4 py-3 text-sm text-content placeholder:text-content-subtle resize-none focus:outline-none max-h-[200px]" disabled={isStreaming} />
+            className="flex-1 min-w-0 bg-transparent px-4 py-3 text-sm text-content placeholder:text-content-subtle resize-none focus:outline-none max-h-[200px]" disabled={isStreaming} />
           <div className="p-2 shrink-0">
             {isStreaming ? (
               <button onClick={handleStop} className="w-9 h-9 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center justify-center transition-colors focus-ring">

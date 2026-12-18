@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Code2, Eye, Columns2, Maximize2, PanelLeftOpen, MessageSquare } from 'lucide-react'
+import { Code2, Eye, Columns2, Maximize2, PanelLeftOpen, MessageSquare, Menu, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import ChatArea from './components/ChatArea'
@@ -167,7 +167,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
               项目 #{String(projectId).slice(-6)}
             </span>
           )}
-          <span className="text-xs text-content-subtle">
+          <span className="text-xs text-content-subtle hidden xs:inline">
             {messages.length > 0 ? `${messages.length} 条消息` : 'Atoms Demo · AI代码生成'}
           </span>
         </div>
@@ -283,8 +283,17 @@ export default function App() {
   const { setFiles } = useEditorStore()
   const { createProject, setCurrentProject, currentProject } = useProjectStore()
   const [sessionLoaded, setSessionLoaded] = useState(false)
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 768)
 
   useEffect(() => { initTheme() }, [initTheme])
+
+  // 响应式：监听窗口宽度，移动端侧栏默认收起为抽屉
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  useEffect(() => { if (isMobile) setSidebarCollapsed(true) }, [isMobile])
 
   // Session recovery: load project from ?project=<id> URL parameter
   useEffect(() => {
@@ -391,26 +400,60 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-surface text-content">
-      <Sidebar activeView={activeView} setActiveView={setActiveView} collapsed={sidebarCollapsed} setCollapsed={setSidebarCollapsed} onNewChat={handleNewChat} />
+      <Sidebar
+        activeView={activeView}
+        setActiveView={setActiveView}
+        collapsed={sidebarCollapsed}
+        setCollapsed={setSidebarCollapsed}
+        onNewChat={handleNewChat}
+        isMobile={isMobile}
+        onNavigate={() => setSidebarCollapsed(true)}
+      />
 
-      <main className="flex-1 overflow-hidden relative">
-        <AnimatePresence mode="wait">
-          {activeView === 'chat' && (
-            <motion.div key="chat" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-              <ChatView layoutMode={layoutMode} setLayoutMode={setLayoutMode} onNewChat={handleNewChat} />
-            </motion.div>
-          )}
-          {activeView === 'projects' && (
-            <motion.div key="projects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-              <ProjectPanel onOpenProject={handleOpenProject} />
-            </motion.div>
-          )}
-          {activeView === 'templates' && (
-            <motion.div key="templates" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-              <TemplateGallery onUseTemplate={handleUseTemplate} />
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* 移动端抽屉遮罩 */}
+      {isMobile && !sidebarCollapsed && (
+        <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarCollapsed(true)} />
+      )}
+
+      <main className="flex-1 min-w-0 overflow-hidden relative flex flex-col">
+        {/* 移动端顶栏：汉堡菜单 + 品牌 */}
+        {isMobile && (
+          <div className="flex items-center gap-2 px-2 h-12 border-b border-border bg-surface shrink-0">
+            <button
+              onClick={() => setSidebarCollapsed(false)}
+              className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors"
+              title="打开菜单"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow-sm">
+                <Sparkles className="w-4 h-4 text-white" />
+              </div>
+              <span className="text-sm font-semibold gradient-text">Atoms Demo</span>
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 relative">
+          <AnimatePresence mode="wait">
+            {activeView === 'chat' && (
+              <motion.div key="chat" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
+                <ChatView layoutMode={layoutMode} setLayoutMode={setLayoutMode} onNewChat={handleNewChat} />
+              </motion.div>
+            )}
+            {activeView === 'projects' && (
+              <motion.div key="projects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
+                <ProjectPanel onOpenProject={handleOpenProject} />
+              </motion.div>
+            )}
+            {activeView === 'templates' && (
+              <motion.div key="templates" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
+                <TemplateGallery onUseTemplate={handleUseTemplate} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </main>
     </div>
   )
