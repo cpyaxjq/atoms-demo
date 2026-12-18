@@ -255,10 +255,14 @@ class LLMService:
                                     continue
                                 delta = choices[0].get("delta") or {}
                                 content = delta.get("content") or ""
+                                reasoning = delta.get("reasoning_content") or ""
+                                if reasoning:
+                                    # Stream reasoning content as think events
+                                    yield ("think", reasoning)
                                 if content:
                                     chunk_count += 1
                                     total_chars += len(content)
-                                    yield content
+                                    yield ("content", content)
                             except (json.JSONDecodeError, IndexError, KeyError, TypeError):
                                 continue
                 if chunk_count == 0:

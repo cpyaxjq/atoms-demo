@@ -118,8 +118,18 @@ class CodeGenerator:
                 async for chunk in llm_service.generate_stream(
                     prompt, current_code=current_code, history=history, model=model
                 ):
-                    full_code += chunk
-                    yield json.dumps({"type": "chunk", "content": chunk})
+                    # chunk is now a tuple: ("content", text) or ("think", text)
+                    if isinstance(chunk, tuple):
+                        chunk_type, chunk_text = chunk
+                        if chunk_type == "think":
+                            yield json.dumps({"type": "think", "content": chunk_text})
+                        elif chunk_type == "content":
+                            full_code += chunk_text
+                            yield json.dumps({"type": "chunk", "content": chunk_text})
+                    else:
+                        # Backward compat: plain string
+                        full_code += chunk
+                        yield json.dumps({"type": "chunk", "content": chunk})
 
                 cleaned = self._clean_llm_output(full_code)
                 if not cleaned and full_code:
