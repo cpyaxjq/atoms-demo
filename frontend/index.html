@@ -15,10 +15,10 @@
           var root = document.documentElement;
           if (theme === 'dark') root.classList.add('dark');
           // 与 index.css 中的 --surface 保持一致，避免首帧底色跳变
-          root.style.backgroundColor = theme === 'dark' ? '#0f0f14' : '#ffffff';
+          root.style.backgroundColor = theme === 'dark' ? '#12121c' : '#ffffff';
         } catch (e) {
           document.documentElement.classList.add('dark');
-          document.documentElement.style.backgroundColor = '#0f0f14';
+          document.documentElement.style.backgroundColor = '#12121c';
         }
       })();
     </script>

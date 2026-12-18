@@ -6,7 +6,7 @@ function applyTheme(theme) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   root.classList.toggle('dark', theme === 'dark')
-  root.style.backgroundColor = theme === 'dark' ? '#0f0f14' : '#ffffff'
+  root.style.backgroundColor = theme === 'dark' ? '#12121c' : '#ffffff'
 }
 
 export const useThemeStore = create(

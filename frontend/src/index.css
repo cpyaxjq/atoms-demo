@@ -32,15 +32,15 @@
 }
 
 .dark {
-  /* Dark theme — rich, premium, OLED-friendly */
-  --surface: 12 12 18;
-  --surface-hover: 20 20 30;
-  --surface-active: 28 28 40;
-  --border: 36 36 50;
-  --border-hover: 52 52 70;
-  --content: 230 235 240;
-  --content-muted: 156 170 184;
-  --content-subtle: 110 124 142;
+  /* Dark theme — rich, premium, comfortable */
+  --surface: 18 18 28;
+  --surface-hover: 26 26 38;
+  --surface-active: 34 34 48;
+  --border: 38 38 54;
+  --border-hover: 54 54 74;
+  --content: 232 236 240;
+  --content-muted: 160 174 188;
+  --content-subtle: 114 128 146;
   --primary: 129 140 248;
   --primary-hover: 165 180 252;
   --primary-active: 99 102 241;
@@ -308,15 +308,14 @@ body {
   @apply focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-0;
 }
 
-/* ===== Smooth Transitions ===== */
-* {
-  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform;
-  transition-duration: 0.18s;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-textarea, input, pre, code, .no-transition, .no-transition * {
-  transition: none !important;
+/* ===== Smooth Transitions (scoped, not global) ===== */
+button, a, .transition-smooth {
+  transition: background-color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ===== Float Animation ===== */
