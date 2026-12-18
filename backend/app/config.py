@@ -12,10 +12,10 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "sqlite+aiosqlite:///./data/atoms.db"
 
-    # LLM API (OpenAI-compatible)
-    llm_api_base_url: str = "https://vista.techstar.com.cn:30096/v1"
+    # LLM API (OpenAI-compatible) — users configure via Settings UI
+    llm_api_base_url: str = ""
     llm_api_key: str = ""
-    llm_model: str = "glm-5.4"
+    llm_model: str = ""
 
     # SSL verification for LLM API. The gateway cert is a trusted CA cert
     # (Xcc Trust OV SSL CA), so verification SHOULD stay enabled (True).
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     llm_thinking_disabled: bool = True
 
     # Extra models (comma-separated, e.g. "glm-5.3-flash,deepseek-flash")
-    extra_models: str = "glm-5.3-flash,deepseek-flash"
+    extra_models: str = ""
 
     # CORS
     cors_origins: str = "*"
