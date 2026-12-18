@@ -95,7 +95,8 @@ def _apply_settings(update: LLMSettingsUpdate):
 async def get_settings():
     """Get current LLM settings (API key is masked)."""
     key = llm_service.api_key or ""
-    preview = key[:8] + "..." + key[-4:] if len(key) > 12 else ("***" if key else "")
+    # 安全：绝对不回显真实 Key 的任何字符（含前8/后4），前端仅展示"已配置"。
+    preview = "••••••••" if key else ""
     return LLMSettingsResponse(
         api_base_url=llm_service.base_url,
         api_key_configured=bool(key),

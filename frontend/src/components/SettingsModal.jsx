@@ -192,7 +192,7 @@ export default function SettingsModal({ open, onClose }) {
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-content-muted">
                       <Key className="w-3.5 h-3.5" />API Key
                       {settings?.api_key_configured && (
-                        <span className="badge badge-info ml-auto">已配置 {settings.api_key_preview}</span>
+                        <span className="badge badge-info ml-auto">已配置（已隐藏）</span>
                       )}
                     </label>
                     <div className="relative">
