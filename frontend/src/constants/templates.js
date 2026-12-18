@@ -91,3 +91,13 @@ export const QUICK_COMMANDS = [
 ]
 
 export const TEMPLATE_CATEGORIES = ['全部', 'Marketing', 'Utility', 'Business', 'Display', 'Tool', 'Productivity']
+
+// 面向小白/开发者的示例提示词：用于首屏引导、错误/降级卡片的一键重试。
+export const EXAMPLE_PROMPTS = [
+  { label: '2048 小游戏', prompt: '做一个 2048 游戏', icon: '🎮' },
+  { label: '故宫旅游介绍页', prompt: '做一个北京故宫旅游介绍页', icon: '🏯' },
+  { label: '个人待办清单', prompt: '做一个待办事项应用，支持添加、勾选完成、删除', icon: '✅' },
+  { label: '产品落地页', prompt: '做一个现代风格的产品落地页，包含 Hero、特性区和 CTA 按钮', icon: '🚀' },
+  { label: '数据仪表盘', prompt: '做一个数据仪表盘，包含统计卡片和柱状图', icon: '📊' },
+  { label: '番茄钟计时器', prompt: '做一个番茄钟计时器', icon: '⏱️' },
+]

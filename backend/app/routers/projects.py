@@ -6,20 +6,47 @@ Key upgrades v2:
 - GET /projects/{id}/messages - session recovery
 - Python 3.9 compatible
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
-from typing import List
+from typing import List, Dict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Project, ProjectRevision, ChatMessage
+from app.services.file_splitter import split_html_to_files
 from app.schemas import (
     ProjectCreate, ProjectUpdate, ProjectResponse,
     RevisionResponse, RevisionListResponse,
     MessageResponse, MessageListResponse,
+    FileContentResponse,
 )
 
 router = APIRouter()
+
+
+def _project_full_files(project: Project) -> List[Dict]:
+    """Return the project's virtual files WITH content.
+
+    Prefers the stored ``files`` JSON. For legacy projects created before the
+    multi-file feature (files empty) it derives the tree on the fly from
+    ``html_content`` / ``generated_code`` so old projects stay compatible.
+    """
+    stored = project.files_list()
+    if stored:
+        return stored
+    html = project.html_content or project.generated_code or ""
+    return split_html_to_files(html)
+
+
+def _project_files_meta(project: Project) -> List[Dict]:
+    return [
+        {
+            "path": f.get("path"),
+            "language": f.get("language", ""),
+            "size": f.get("size", len((f.get("content", "") or "").encode("utf-8"))),
+        }
+        for f in _project_full_files(project)
+    ]
 
 
 @router.get("/projects", response_model=List[ProjectResponse])
@@ -49,12 +76,19 @@ async def create_project(data: ProjectCreate, db: AsyncSession = Depends(get_db)
 
 @router.get("/projects/{project_id}", response_model=ProjectResponse)
 async def get_project(project_id: int, db: AsyncSession = Depends(get_db)):
-    """Get a specific project by ID."""
+    """Get a specific project by ID.
+
+    For legacy projects whose stored ``files`` is empty, the virtual file tree
+    is derived on the fly from html_content so the UI still gets a tree.
+    """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalars().first()
     if not project:
         raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
-    return ProjectResponse(**project.to_dict())
+    data = project.to_dict()
+    if not data.get("files"):
+        data["files"] = _project_files_meta(project)
+    return ProjectResponse(**data)
 
 
 @router.put("/projects/{project_id}", response_model=ProjectResponse)
@@ -132,6 +166,51 @@ async def get_project_html(project_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="No HTML content found for project {id}".format(id=project_id))
 
     return HTMLResponse(content=html, status_code=200)
+
+
+# ---- Virtual File Tree Endpoints ----
+
+@router.get("/projects/{project_id}/files")
+async def get_project_files(project_id: int, db: AsyncSession = Depends(get_db)):
+    """List the project's virtual files (metadata only: path/language/size).
+
+    Legacy projects without a stored file tree are derived on the fly from
+    html_content, so older projects still return a usable tree.
+    """
+    result = await db.execute(select(Project).where(Project.id == project_id))
+    project = result.scalars().first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
+
+    files = _project_files_meta(project)
+    return files
+
+
+@router.get("/projects/{project_id}/files/content", response_model=FileContentResponse)
+async def get_project_file_content(
+    project_id: int,
+    path: str = Query(..., description="File path within the project, e.g. index.html"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get the full content of a single virtual file by its path."""
+    result = await db.execute(select(Project).where(Project.id == project_id))
+    project = result.scalars().first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project {id} not found".format(id=project_id))
+
+    for f in _project_full_files(project):
+        if f.get("path") == path:
+            content = f.get("content", "") or ""
+            return FileContentResponse(
+                path=path,
+                content=content,
+                language=f.get("language", ""),
+                size=f.get("size", len(content.encode("utf-8"))),
+            )
+    raise HTTPException(
+        status_code=404,
+        detail="File '{p}' not found in project {id}".format(p=path, id=project_id),
+    )
 
 
 # ---- Messages Endpoint (Session Recovery) ----

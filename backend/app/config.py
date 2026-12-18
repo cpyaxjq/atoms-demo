@@ -17,8 +17,20 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "glm-5.4"
 
-    # SSL verification for LLM API (false for self-signed certs)
-    llm_verify_ssl: bool = False
+    # SSL verification for LLM API. The gateway cert is a trusted CA cert
+    # (Xcc Trust OV SSL CA), so verification SHOULD stay enabled (True).
+    # Only set LLM_VERIFY_SSL=false if a real TLS handshake failure occurs
+    # (e.g. self-signed / untrusted cert on another environment).
+    llm_verify_ssl: bool = True
+
+    # Request tuning. These were hard-coded in llm_service in the old version;
+    # exposing them lets ops tune without code changes.
+    # max_tokens must be >= 16384 so a full HTML app is not truncated.
+    llm_max_tokens: int = 16384
+    # httpx timeout (seconds). Generation of a full page can be slow -> 300s.
+    llm_timeout: float = 300.0
+    # Send thinking:{type:disabled}. Set to false if the gateway rejects it (HTTP 400).
+    llm_thinking_disabled: bool = True
 
     # Extra models (comma-separated, e.g. "glm-5.3-flash,deepseek-flash")
     extra_models: str = "glm-5.3-flash,deepseek-flash"

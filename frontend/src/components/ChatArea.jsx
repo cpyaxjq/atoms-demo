@@ -1,20 +1,60 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react'
+import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Square, Sparkles, Code2, Eye, History, Share2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Send, Square, Sparkles, Code2, Eye, History, Share2, PanelLeftClose, PanelLeftOpen, AlertTriangle, RotateCcw, Lightbulb } from 'lucide-react'
 import { useChatStore } from '../store/chatStore'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { useModelStore } from '../store/modelStore'
+import { useGenerationStore } from '../store/generationStore'
 import { chatApi, isValidHtml } from '../api/client'
-import { QUICK_COMMANDS } from '../constants/templates'
-import { generateFallbackCode } from '../utils/fallbackCode'
+import { QUICK_COMMANDS, EXAMPLE_PROMPTS } from '../constants/templates'
+import { isDegradedPage } from '../utils/generation'
 import ModelSelector from './ModelSelector'
 import ShareButton from './ShareButton'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-function MessageBubble({ message }) {
+// 生成失败 / 降级时的友好提示卡片：说明原因 + 重试 + 示例提示词引导
+function ErrorCard({ message, onRetry, onUseExample }) {
+  const prompt = message.retryPrompt || ''
+  const isDegraded = !!message.degraded
+  return (
+    <div className={`mt-1 rounded-xl border p-3 ${isDegraded ? 'border-amber-500/40 bg-amber-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
+      <div className="flex items-start gap-2">
+        <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${isDegraded ? 'text-amber-500' : 'text-red-500'}`} />
+        <div className="flex-1 min-w-0">
+          <p className={`text-xs font-semibold mb-1 ${isDegraded ? 'text-amber-500' : 'text-red-500'}`}>
+            {isDegraded ? '这次没能生成真实页面' : '生成失败'}
+          </p>
+          <p className="text-xs text-content-muted whitespace-pre-wrap break-words leading-relaxed">
+            {message.errorMessage || message.content}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 mt-2.5">
+            <button
+              onClick={() => onRetry(prompt)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-xs font-medium hover:opacity-90 transition focus-ring"
+            >
+              <RotateCcw className="w-3 h-3" />重新生成
+            </button>
+            {EXAMPLE_PROMPTS.slice(0, 2).map((e) => (
+              <button
+                key={e.label}
+                onClick={() => onUseExample(e.prompt)}
+                className="px-2.5 py-1 rounded-lg bg-surface-active text-content-muted text-xs hover:text-content transition focus-ring"
+              >
+                试试：{e.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MessageBubble({ message, onRetry, onUseExample }) {
   const isUser = message.role === 'user'
+  const isErrorLike = !!message.error || !!message.degraded
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -26,6 +66,8 @@ function MessageBubble({ message }) {
         <div className={`rounded-xl px-4 py-3 ${isUser ? 'bg-primary text-white' : 'bg-surface-hover text-content'}`}>
           {isUser ? (
             <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+          ) : isErrorLike ? (
+            <ErrorCard message={message} onRetry={onRetry} onUseExample={onUseExample} />
           ) : (
             <div className="markdown-body text-sm">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content || ''}</ReactMarkdown>
@@ -43,7 +85,7 @@ function MessageBubble({ message }) {
   )
 }
 
-function StreamingMessage({ content, thinkContent }) {
+function StreamingMessage({ content, thinkContent, stage }) {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3 flex-row">
       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br from-primary to-accent">
@@ -51,7 +93,13 @@ function StreamingMessage({ content, thinkContent }) {
       </div>
       <div className="flex-1 min-w-0 max-w-[85%]">
         <div className="rounded-xl px-4 py-3 bg-surface-hover text-content">
-          <p className="text-sm text-content-muted mb-2">正在生成代码...</p>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            </span>
+            <p className="text-sm text-content-muted">{stage || '正在生成代码...'}</p>
+          </div>
           {thinkContent && (
             <div className="mb-2 text-xs text-content-subtle italic opacity-70 max-h-20 overflow-hidden">
               <pre className="whitespace-pre-wrap break-all">{thinkContent.slice(-150)}</pre>
@@ -77,9 +125,25 @@ function WelcomeScreen({ onQuickCommand }) {
         <Sparkles className="w-8 h-8 text-white" />
       </div>
       <h2 className="text-2xl font-bold gradient-text mb-2">Atoms Demo</h2>
-      <p className="text-content-muted text-sm mb-8 max-w-md">
-        描述你想要构建的应用，AI 将为你生成完整的代码。支持实时预览和项目管理。
+      <p className="text-content-muted text-sm mb-6 max-w-md">
+        用一句话描述你想要的应用，AI 会为你生成可运行的完整页面。支持实时预览和项目管理。
       </p>
+
+      {/* 示例提示词：一键试玩，降低小白上手门槛 */}
+      <div className="w-full max-w-2xl mb-6">
+        <p className="text-xs text-content-subtle mb-2 flex items-center justify-center gap-1">
+          <Lightbulb className="w-3.5 h-3.5" />不知道做什么？点一个示例试试
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {EXAMPLE_PROMPTS.map((e) => (
+            <button key={e.label} onClick={() => onQuickCommand(e.prompt)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-content transition-all border border-border hover:border-border-hover focus-ring">
+              <span>{e.icon}</span><span>{e.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl w-full">
         {QUICK_COMMANDS.map((cmd) => (
           <button key={cmd.label} onClick={() => onQuickCommand(cmd.prompt)}
@@ -96,7 +160,7 @@ function WelcomeScreen({ onQuickCommand }) {
   )
 }
 
-export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleHistory, onToggleCollapse, isCollapsed }) {
+const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleHistory, onToggleCollapse, isCollapsed }, ref) {
   const [input, setInput] = useState('')
   const messagesEndRef = useRef(null)
   const textareaRef = useRef(null)
@@ -105,6 +169,7 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleH
   const { setFiles } = useEditorStore()
   const { createProject, setCurrentProject, currentProject } = useProjectStore()
   const { getSelectedModelId } = useModelStore()
+  const genStatus = useGenerationStore((s) => s.status)
   const [thinkContent, setThinkContent] = useState('')
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, streamContent])
@@ -116,7 +181,7 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleH
   }, [input])
 
   const handleSend = useCallback(async (promptText) => {
-    const prompt = promptText || input.trim()
+    const prompt = (promptText || input.trim() || '').trim()
     if (!prompt || isStreaming) return
     setInput('')
     addMessage({ role: 'user', content: prompt })
@@ -133,61 +198,121 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleH
     const projectId = currentProjectId || currentProject?.id
     const existingMessages = useChatStore.getState().getMessagesForApi()
 
+    // 进入「连接中」阶段，预览区据此展示进度
+    useGenerationStore.getState().setStatus('connecting', { message: '', prompt, source: '', partial: '' })
+
     await chatApi.stream(prompt, {
       model,
       projectId,
       messages: existingMessages,
       onText: (chunk) => { textContent += chunk },
       onThink: (chunk) => { setThinkContent((prev) => prev + chunk) },
-      onCode: (chunk) => { codeContent += chunk; appendStreamContent(chunk) },
-      onComplete: ({ code, text, project }) => {
+      onCode: (chunk) => {
+        codeContent += chunk
+        appendStreamContent(chunk)
+        // 进入「生成中」阶段，并实时更新流式预览增量（partial）
+        useGenerationStore.getState().setStatus('streaming', { prompt, partial: codeContent })
+      },
+      onComplete: ({ code, text, project, raw }) => {
         let finalCode = code || codeContent
         const finalText = text || textContent
+        // 后端 done 事件显式来源标记：source = "llm" | "builtin"（builtin 为真实离线内置应用，degraded:true）
+        const source = (raw && raw.source) || 'llm'
+        const isBuiltin = source === 'builtin'
 
-        // If code is empty but text contains valid HTML, use text as code
+        // 若代码为空但文本里是完整 HTML，则用文本
         if (!finalCode && finalText && isValidHtml(finalText)) {
           finalCode = finalText
         }
 
-        // If still no valid code, use fallback
-        if (!finalCode || !isValidHtml(finalCode)) {
-          finalCode = generateFallbackCode(prompt)
+        // 防御性兜底：仅当内容仍是「通用占位页」特征时才降级（后端承诺不再返回，此处为保险）
+        const isPlaceholder = isDegradedPage(finalCode) || isDegradedPage(finalText)
+        if (isPlaceholder) {
+          const msg = '这次没能生成真实页面：服务端返回的是通用占位页（可能模型暂时不可用）。你可以点「重新生成」再试，或换个更具体的描述。当前代码已为你保留。'
+          useChatStore.getState().updateMessage(assistantMsgId, {
+            content: msg, degraded: true, errorMessage: msg, retryPrompt: prompt,
+          })
+          useGenerationStore.getState().setStatus('degraded', { message: msg, prompt, source, partial: '' })
+          setStreaming(false); setStreamContent(''); setThinkContent('')
+          return
         }
 
-        const summaryText = finalText && isValidHtml(finalCode)
-          ? finalText + '\n\n代码已生成，可在编辑区和预览区查看。'
-          : `我来帮你创建「${prompt}」！\n\n已生成完整的代码，你可以在右侧编辑区查看和修改，在预览区查看运行效果。\n\n\`\`\`html\n${finalCode.slice(0, 500)}${finalCode.length > 500 ? '\n...' : ''}\n\`\`\``
-        useChatStore.getState().updateMessage(assistantMsgId, { content: summaryText, generatedCode: finalCode, generatedFiles: [{ name: 'index.html', language: 'html', content: finalCode }] })
+        // 无有效代码：按失败处理，不静默伪造本地兜底页
+        if (!finalCode || !isValidHtml(finalCode)) {
+          const msg = '这次没有拿到可运行的页面代码（模型本次返回为空或不完整）。你可以点「重新生成」再试，或换个描述。当前代码已为你保留。'
+          useChatStore.getState().updateMessage(assistantMsgId, {
+            content: msg, error: true, errorMessage: msg, retryPrompt: prompt,
+          })
+          useGenerationStore.getState().setStatus('error', { message: msg, prompt, source, partial: '' })
+          setStreaming(false); setStreamContent(''); setThinkContent('')
+          return
+        }
+
+        // 成功：source = llm 或 builtin 一律正常预览（builtin 仅多一条轻提示，绝不隐藏）
+        const builtinNote = isBuiltin ? 'LLM 暂时不可用，已为你返回离线内置应用。' : ''
+        const summaryText = builtinNote
+          ? `${builtinNote}\n\n✅ 页面已生成，可在编辑区查看和修改，在预览区查看运行效果。`
+          : (finalText && !isValidHtml(finalText))
+            ? finalText + '\n\n✅ 代码已生成，可在编辑区和预览区查看。'
+            : `✅ 已根据「${prompt}」生成页面，可在右侧编辑区查看和修改，在预览区查看运行效果。`
+        useChatStore.getState().updateMessage(assistantMsgId, {
+          content: summaryText,
+          generatedCode: finalCode,
+          generatedFiles: [{ name: 'index.html', language: 'html', content: finalCode }],
+        })
         setFiles([{ name: 'index.html', language: 'html', content: finalCode }])
-        // Create or update project
         if (project?.id) {
           setCurrentProject(project)
           useChatStore.getState().setCurrentProjectId(project.id)
         } else {
-          createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: finalCode, description: 'AI生成的应用代码' })
+          createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: finalCode, files: [{ name: 'index.html', language: 'html', content: finalCode }], description: 'AI生成的应用代码' })
             .then((p) => { setCurrentProject(p); useChatStore.getState().setCurrentProjectId(p?.id) })
         }
+        useGenerationStore.getState().setStatus('success', { prompt, source, message: builtinNote, partial: '' })
         setStreaming(false); setStreamContent(''); setThinkContent('')
         if (onCodeGenerated) onCodeGenerated({ code: finalCode })
       },
-      onError: () => {
-        const fallbackCode = generateFallbackCode(prompt)
-        const fallbackText = `我来帮你创建「${prompt}」！\n\n我已经生成了完整的代码，你可以在右侧编辑区查看和修改，在预览区查看效果。\n\n代码已准备就绪，点击预览区即可查看运行效果！`
-        useChatStore.getState().updateMessage(assistantMsgId, { content: fallbackText, generatedCode: fallbackCode, generatedFiles: [{ name: 'index.html', language: 'html', content: fallbackCode }] })
-        setFiles([{ name: 'index.html', language: 'html', content: fallbackCode }])
-        createProject({ name: prompt.slice(0, 30) + (prompt.length > 30 ? '...' : ''), prompt, generatedCode: fallbackCode, files: [{ name: 'index.html', language: 'html', content: fallbackCode }], description: 'AI生成的应用代码' })
-          .then((p) => { setCurrentProject(p) })
+      onError: (errMsg, raw) => {
+        // 失败：不静默本地兜底、不覆盖当前代码；给出友好可操作的错误提示
+        const reason = (raw && raw.reason) || ''
+        const baseMsg = (errMsg && String(errMsg).trim()) || '生成服务暂时不可用'
+        const reasonTip = ({
+          llm_not_configured: '（服务端尚未配置模型服务）',
+          llm_empty_response: '（模型返回为空）',
+          llm_ssl_error: '（与模型网关的加密连接异常）',
+          llm_timeout: '（模型响应超时）',
+          llm_auth_error: '（模型服务鉴权失败）',
+          llm_http_error: '（模型服务返回异常）',
+          internal_error: '（服务端内部错误）',
+        })[reason] || ''
+        const detail = baseMsg + reasonTip
+        const msg = `生成失败：${detail}。别担心，你当前的代码已为你保留。可以点「重新生成」再试，或换个描述。`
+        useChatStore.getState().updateMessage(assistantMsgId, {
+          content: msg, error: true, errorMessage: detail, retryPrompt: prompt,
+        })
+        useGenerationStore.getState().setStatus('error', { message: detail, prompt, reason, partial: '' })
         setStreaming(false); setStreamContent(''); setThinkContent('')
-        if (onCodeGenerated) onCodeGenerated({ code: fallbackCode })
       },
       signal: abortControllerRef.current.signal,
     })
   }, [input, isStreaming, addMessage, setStreaming, setStreamContent, appendStreamContent, setFiles, createProject, setCurrentProject, onCodeGenerated, getSelectedModelId, currentProjectId, currentProject])
 
-  const handleStop = () => { abortControllerRef.current?.abort(); setStreaming(false); setStreamContent(''); setThinkContent('') }
+  // 暴露 send 给父组件（供预览区「重试」按钮跨栏触发）
+  useImperativeHandle(ref, () => ({ send: (p) => handleSend(p) }), [handleSend])
+
+  const handleStop = () => {
+    abortControllerRef.current?.abort()
+    setStreaming(false); setStreamContent(''); setThinkContent('')
+    useGenerationStore.getState().setStatus('idle', { partial: '' })
+  }
   const handleKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }
 
   const projectId = currentProjectId || currentProject?.id
+  const stageText = genStatus === 'connecting'
+    ? '已连接，正在理解你的需求…'
+    : genStatus === 'streaming'
+      ? '正在生成页面，即将呈现…'
+      : '正在生成代码…'
 
   return (
     <div className="flex flex-col h-full">
@@ -226,8 +351,10 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleH
         {messages.length === 0 && !isStreaming && (
           <WelcomeScreen onQuickCommand={handleSend} />
         )}
-        {messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)}
-        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} />}
+        {messages.map((msg) => (
+          <MessageBubble key={msg.id} message={msg} onRetry={handleSend} onUseExample={handleSend} />
+        ))}
+        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} stage={stageText} />}
         <div ref={messagesEndRef} />
       </div>
 
@@ -271,4 +398,6 @@ export default function ChatArea({ onCodeGenerated, onSwitchToPreview, onToggleH
       </div>
     </div>
   )
-}
+})
+
+export default ChatArea

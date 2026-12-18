@@ -66,6 +66,8 @@ async def root():
             "projects": "GET/POST/PUT/DELETE /api/projects",
             "project_revisions": "GET /api/projects/{id}/revisions",
             "project_html": "GET /api/projects/{id}/html",
+            "project_files": "GET /api/projects/{id}/files",
+            "project_file_content": "GET /api/projects/{id}/files/content?path=index.html",
             "project_messages": "GET /api/projects/{id}/messages",
             "models": "GET /api/models",
             "preview": "POST /api/preview",

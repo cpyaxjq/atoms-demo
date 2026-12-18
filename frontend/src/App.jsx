@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Code2, Eye, Columns2, Maximize2, PanelLeftOpen, MessageSquare } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import ChatArea from './components/ChatArea'
-import CodeEditor from './components/CodeEditor'
+import EditorPanel from './components/EditorPanel'
 import PreviewArea from './components/PreviewArea'
 import ProjectPanel from './components/ProjectPanel'
 import TemplateGallery from './components/TemplateGallery'
@@ -38,6 +38,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
   const [chatCollapsed, setChatCollapsed] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [isNarrow, setIsNarrow] = useState(false)
+  const chatRef = useRef(null)
 
   // Detect narrow screen
   useEffect(() => {
@@ -46,6 +47,13 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
     window.addEventListener('resize', checkNarrow)
     return () => window.removeEventListener('resize', checkNarrow)
   }, [])
+
+  // 从预览区「重试 / 示例」触发：切回分屏并调用对话区发送
+  const handleRequestGenerate = useCallback((prompt) => {
+    if (!prompt) return
+    setLayoutMode('split')
+    setTimeout(() => { chatRef.current?.send(prompt) }, 60)
+  }, [setLayoutMode])
 
   const handleNewChat = () => {
     clearMessages()
@@ -76,6 +84,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
     panels.push(
       <div className="h-full border-r border-border overflow-hidden">
         <ChatArea
+          ref={chatRef}
           onCodeGenerated={handleCodeGenerated}
           onSwitchToPreview={() => setLayoutMode('preview-only')}
           onToggleHistory={() => setShowHistory(!showHistory)}
@@ -90,7 +99,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
   if (hasEditor) {
     panels.push(
       <div className="h-full border-r border-border overflow-hidden">
-        <CodeEditor />
+        <EditorPanel />
       </div>
     )
     collapsibleFlags.push(false)
@@ -99,7 +108,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
   if (hasPreview) {
     panels.push(
       <div className="h-full overflow-hidden">
-        <PreviewArea />
+        <PreviewArea onRequestGenerate={handleRequestGenerate} />
       </div>
     )
     collapsibleFlags.push(false)

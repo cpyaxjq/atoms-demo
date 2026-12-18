@@ -18,6 +18,7 @@ from app.database import get_db, async_session
 from app.schemas import ChatRequest, ChatResponse, HistoryMessage
 from app.services.code_generator import code_generator
 from app.services.template_service import TemplateService
+from app.services.file_splitter import split_html_to_files, files_meta
 from app.models import Project, ProjectRevision, ChatMessage
 from datetime import datetime, timezone
 
@@ -131,6 +132,7 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
                 prompt, current_code=current_code, history=history_dicts, model=model
             )
             html_content = code_generator.wrap_preview(code)
+            project_files = split_html_to_files(html_content)
 
             # Update project
             async with async_session() as session:
@@ -139,6 +141,7 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
                 if proj:
                     proj.generated_code = code
                     proj.html_content = html_content
+                    proj.files = json.dumps(project_files, ensure_ascii=False)
                     proj.status = "completed"
                     proj.updated_at = datetime.now(timezone.utc)
                     await session.commit()
@@ -157,6 +160,7 @@ async def chat(request: ChatRequest, db: AsyncSession = Depends(get_db)):
                 message="Code generated successfully",
                 code=code,
                 html_content=html_content,
+                files=files_meta(project_files),
                 project_id=project_id,
                 revision_number=rev_num,
             )
@@ -180,56 +184,122 @@ async def _stream_generator(
     history: Optional[List[Dict[str, str]]],
     model: Optional[str],
 ):
-    """SSE stream generator. Uses its own DB session."""
-    full_code = ""
+    """SSE stream generator. Uses its own DB session.
+
+    Event contract forwarded to the client (see CodeGenerator.generate_stream):
+      text  -> status/notice
+      chunk -> streamed delta
+      done  -> {"content", "source", "degraded"}
+      error -> {"message", "reason", "code", "project_id", "can_retry"}
+
+    Persistence policy: only write generated_code when the model actually
+    produced new code (LLM success or matching builtin fallback). On a pure
+    failure we PRESERVE the existing code and mark the project status "error"
+    (or "completed" if a valid current_code remains). We never persist an
+    empty/placeholder page.
+    """
+    full_code = ""       # newly generated code this round
+    preserved_code = ""  # current code to keep on failure
+    source = "llm"
+    degraded = False
+    had_error = False
+    error_message = None
+
     try:
         async for chunk in code_generator.generate_stream(
             prompt, current_code=current_code, history=history, model=model
         ):
-            yield "data: {chunk}\n\n".format(chunk=chunk)
-            # Accumulate code from done event
             try:
                 data = json.loads(chunk)
-                if data.get("type") == "done":
-                    full_code = data.get("content", "")
-                elif data.get("type") == "chunk":
-                    full_code += data.get("content", "")
-                elif data.get("type") == "error":
-                    # LLM error with protection - content is current_code
-                    full_code = data.get("content", "")
             except json.JSONDecodeError:
-                pass
+                yield "data: {chunk}\n\n".format(chunk=chunk)
+                continue
 
-        # Update project with final code using a fresh session
-        html_content = code_generator.wrap_preview(full_code)
+            if isinstance(data, dict):
+                etype = data.get("type")
+                if etype == "chunk":
+                    full_code += data.get("content", "")
+                elif etype == "done":
+                    full_code = data.get("content", "") or full_code
+                    source = data.get("source", source)
+                    degraded = bool(data.get("degraded", degraded))
+                elif etype == "error":
+                    had_error = True
+                    error_message = data.get("message")
+                    if data.get("code"):
+                        preserved_code = data["code"]
+                    # Inject project_id so the frontend can correlate.
+                    data["project_id"] = project_id
+                    chunk = json.dumps(data)
+
+            yield "data: {chunk}\n\n".format(chunk=chunk)
+
+        # Persist final state.
+        final_code = full_code or preserved_code
+        html_content = code_generator.wrap_preview(final_code)
+        project_files = split_html_to_files(html_content) if full_code else []
+        files_meta_out = files_meta(project_files) if full_code else []
         revision_number = None
-        async with async_session() as session:
-            result = await session.execute(select(Project).where(Project.id == project_id))
-            project = result.scalars().first()
-            if project:
-                project.generated_code = full_code
-                project.html_content = html_content
-                project.status = "completed"
-                project.updated_at = datetime.now(timezone.utc)
-                await session.commit()
+        status = "completed" if final_code else "error"
 
-            # Save assistant message
-            await _save_message(session, project_id, "assistant", full_code)
+        if final_code:
+            async with async_session() as session:
+                result = await session.execute(select(Project).where(Project.id == project_id))
+                project = result.scalars().first()
+                if project:
+                    if full_code:
+                        # New code produced this round -> write it.
+                        project.generated_code = full_code
+                        project.html_content = html_content
+                        project.files = json.dumps(project_files, ensure_ascii=False)
+                    # else: preserved_code only -> keep existing code untouched.
+                    project.status = "completed"
+                    project.updated_at = datetime.now(timezone.utc)
+                    await session.commit()
 
-            # Create revision
-            revision_number = await _create_revision(
-                session, project_id, prompt, full_code, html_content,
-                model or "default"
-            )
+                if full_code:
+                    await _save_message(session, project_id, "assistant", full_code)
+                    revision_number = await _create_revision(
+                        session, project_id, prompt, full_code, html_content,
+                        model or "default"
+                    )
+        else:
+            # Pure failure with no usable code: mark error, preserve existing.
+            try:
+                async with async_session() as session:
+                    result = await session.execute(select(Project).where(Project.id == project_id))
+                    project = result.scalars().first()
+                    if project:
+                        project.status = "error"
+                        project.updated_at = datetime.now(timezone.utc)
+                        await session.commit()
+            except Exception:
+                logger.error("Failed to mark project %s as error", project_id, exc_info=True)
 
-        result_data = {"type": "project", "project_id": project_id, "status": "completed"}
+        result_data = {
+            "type": "project",
+            "project_id": project_id,
+            "status": status,
+            "source": source,
+            "degraded": degraded,
+            "files": files_meta_out,
+        }
         if revision_number:
             result_data["revision_number"] = revision_number
+        if had_error and error_message:
+            result_data["message"] = error_message
         yield "data: {data}\n\n".format(data=json.dumps(result_data))
 
     except Exception as e:
-        logger.error("Stream generation error: {error}".format(error=e))
-        error_msg = json.dumps({"type": "error", "message": str(e)})
+        logger.error("Stream generation error: %s", e, exc_info=True)
+        error_msg = json.dumps({
+            "type": "error",
+            "message": "生成出错：{msg}".format(msg=str(e)),
+            "reason": "internal_error",
+            "code": current_code or "",
+            "project_id": project_id,
+            "can_retry": True,
+        })
         yield "data: {msg}\n\n".format(msg=error_msg)
 
         # Update project status to error, but preserve existing code

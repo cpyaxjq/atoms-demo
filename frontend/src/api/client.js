@@ -30,6 +30,19 @@ function fromBackendProject(p) {
   }
 }
 
+// ===== File Language Helper =====
+// Infer Monaco language from a file path/extension
+export function guessLanguageFromPath(name = '') {
+  const ext = String(name).split('.').pop().toLowerCase()
+  const map = {
+    html: 'html', htm: 'html', css: 'css', js: 'javascript', mjs: 'javascript',
+    jsx: 'javascript', ts: 'typescript', tsx: 'typescript', json: 'json',
+    md: 'markdown', markdown: 'markdown', py: 'python', svg: 'xml', xml: 'xml',
+    txt: 'plaintext', yml: 'yaml', yaml: 'yaml', sh: 'shell', sql: 'sql',
+  }
+  return map[ext] || 'plaintext'
+}
+
 // ===== HTML Validation Helper =====
 // Checks if a string looks like valid HTML content
 export function isValidHtml(content) {
@@ -128,6 +141,38 @@ export const projectApi = {
     }
     return await res.text()
   },
+
+  // ===== Project Files (File Tree) =====
+  // GET /api/projects/{id}/files -> [{path, language, size}]
+  listFiles: async (id) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/files`)
+    if (!res.ok) throw new Error(`Failed to fetch files: ${res.status}`)
+    const data = await res.json()
+    const arr = Array.isArray(data) ? data : (data.files || [])
+    return arr.map((f) => {
+      if (typeof f === 'string') {
+        return { path: f, language: guessLanguageFromPath(f), size: null }
+      }
+      const path = f.path || f.name || ''
+      return {
+        path,
+        language: f.language || guessLanguageFromPath(path),
+        size: typeof f.size === 'number' ? f.size : null,
+      }
+    }).filter((f) => !!f.path)
+  },
+
+  // GET /api/projects/{id}/files/content?path= -> {path, content}
+  getFileContent: async (id, path) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/files/content?path=${encodeURIComponent(path)}`)
+    if (!res.ok) throw new Error(`Failed to fetch file content: ${res.status}`)
+    const contentType = res.headers.get('content-type') || ''
+    if (contentType.includes('application/json')) {
+      const data = await res.json()
+      return { path: data.path || path, content: data.content ?? data.text ?? '' }
+    }
+    return { path, content: await res.text() }
+  },
 }
 
 // ===== Preview API =====
@@ -225,6 +270,7 @@ export const chatApi = {
                 text: textContent,
                 think: thinkContent,
                 project: projectInfo,
+                raw: null,
               })
               return
             }
@@ -291,13 +337,16 @@ export const chatApi = {
                     text: finalText,
                     think: thinkContent,
                     project: parsed.project || parsed.project_id || projectInfo,
+                    // 透传原始事件，供上层识别显式降级/来源标记（degraded / source）
+                    raw: parsed,
                   })
                   return
                 }
 
                 case 'error': {
                   const errorMsg = parsed.message || parsed.content || parsed.error || 'Unknown error'
-                  onError?.(errorMsg)
+                  // 透传原始事件：后端可能在 error 事件里附带 code / source / project_id
+                  onError?.(errorMsg, parsed)
                   return
                 }
 
@@ -354,12 +403,13 @@ export const chatApi = {
         text: textContent,
         think: thinkContent,
         project: projectInfo,
+        raw: null,
       })
     } catch (err) {
       if (err.name === 'AbortError') {
         return
       }
-      onError?.(err.message)
+      onError?.(err.message, null)
     }
   },
 }

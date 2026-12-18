@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX } from 'lucide-react'
+import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX, RotateCcw, Lightbulb, AlertTriangle, Sparkles } from 'lucide-react'
 import { useEditorStore } from '../store/editorStore'
+import { useGenerationStore } from '../store/generationStore'
 import { isValidHtml } from '../api/client'
+import { isRealContent, isDefaultSkeleton, isDegradedPage } from '../utils/generation'
+import { EXAMPLE_PROMPTS } from '../constants/templates'
 
 const DEVICES = [
   { id: 'desktop', label: '桌面', icon: Monitor, width: '100%', height: '100%' },
@@ -9,11 +12,63 @@ const DEVICES = [
   { id: 'mobile', label: '手机', icon: Smartphone, width: '375px', height: '667px' },
 ]
 
-export default function PreviewArea() {
+// 增量 HTML 是否已具备可渲染结构（用于生成中的流式实时预览）
+function looksLikeHtml(s) {
+  if (!s || typeof s !== 'string') return false
+  const l = s.toLowerCase()
+  return l.includes('<!doctype') || l.includes('<html') || l.includes('<body') || (l.includes('<div') && s.length > 80)
+}
+
+// 加载进度卡片：生成过程中给明确阶段反馈 + 骨架，避免长时间空白
+function ProgressCard({ stage }) {
+  return (
+    <div className="w-full max-w-md">
+      <div className="flex items-center gap-2 justify-center mb-4 text-content-muted">
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" />
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary" />
+        </span>
+        <p className="text-sm">{stage || '正在生成页面…'}</p>
+      </div>
+      <div className="space-y-2.5">
+        <div className="h-6 w-2/3 rounded-md shimmer-bg mx-auto" />
+        <div className="h-3 w-full rounded-md shimmer-bg" />
+        <div className="h-3 w-5/6 rounded-md shimmer-bg" />
+        <div className="h-24 w-full rounded-lg shimmer-bg" />
+        <div className="h-3 w-1/2 rounded-md shimmer-bg" />
+      </div>
+      <p className="text-xs text-content-subtle text-center mt-4">正在实时生成，请稍候…</p>
+    </div>
+  )
+}
+
+// 示例提示词按钮组
+function ExampleChips({ onUseExample }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-2 mt-4 max-w-md">
+      {EXAMPLE_PROMPTS.slice(0, 4).map((e) => (
+        <button
+          key={e.label}
+          onClick={() => onUseExample(e.prompt)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface-active text-content-muted hover:text-content transition-all border border-border hover:border-border-hover focus-ring"
+        >
+          <span>{e.icon}</span><span>{e.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function PreviewArea({ onRequestGenerate }) {
   const [device, setDevice] = useState('desktop')
   const [refreshKey, setRefreshKey] = useState(0)
   const iframeRef = useRef(null)
   const { files, getAllFiles } = useEditorStore()
+  const genStatus = useGenerationStore((s) => s.status)
+  const genMessage = useGenerationStore((s) => s.message)
+  const genPrompt = useGenerationStore((s) => s.prompt)
+  const genSource = useGenerationStore((s) => s.source)
+  const genPartial = useGenerationStore((s) => s.partial)
 
   const currentDevice = DEVICES.find((d) => d.id === device) || DEVICES[0]
 
@@ -45,49 +100,155 @@ export default function PreviewArea() {
 
   const previewContent = buildPreviewHTML()
 
-  // Validate the preview content
-  const previewState = useMemo(() => {
-    if (!previewContent || !previewContent.trim()) {
-      return { status: 'empty' }
-    }
-    if (!isValidHtml(previewContent)) {
-      // Content exists but is not valid HTML
-      // Check for common error patterns from backend
-      const lower = previewContent.toLowerCase()
-      if (lower.includes('未匹配') || lower.includes('not found') || lower.includes('error')) {
-        return { status: 'error', message: '生成的内容不是有效的HTML', detail: previewContent.slice(0, 200) }
-      }
-      // It might be plain text or partial HTML — wrap it
-      return { status: 'invalid', content: previewContent }
-    }
-    return { status: 'valid', content: previewContent }
-  }, [previewContent])
+  // 是否真实可预览内容（正常生成页一律 true，绝不误隐藏）
+  const hasReal = useMemo(() => isRealContent(previewContent), [previewContent])
+  // 后端降级兜底页 / 编辑区初始骨架
+  const degradedDetected = useMemo(() => isDegradedPage(previewContent), [previewContent])
+  const isSkeleton = useMemo(() => isDefaultSkeleton(previewContent), [previewContent])
+
+  // 展示「保留的旧代码」时，若最近一次生成失败/降级，给一条轻提示
+  const showPreservedBanner = hasReal && (genStatus === 'error' || genStatus === 'degraded' || degradedDetected)
 
   const handleRefresh = () => setRefreshKey((k) => k + 1)
 
   const handleOpenInNewTab = () => {
-    const content = previewState.content || previewContent
-    if (!content) return
-    const blob = new Blob([content], { type: 'text/html' })
+    if (!previewContent) return
+    const blob = new Blob([previewContent], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     window.open(url, '_blank')
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
+  const handleRetry = () => { onRequestGenerate?.(genPrompt || '') }
+  const handleUseExample = (prompt) => { onRequestGenerate?.(prompt) }
 
   // Auto-refresh when files change
   useEffect(() => {
     setRefreshKey((k) => k + 1)
   }, [files])
 
-  // Determine what to render in the iframe
+  // Determine iframe content
   const iframeContent = useMemo(() => {
-    if (previewState.status === 'valid') return previewState.content
-    if (previewState.status === 'invalid') {
-      // Wrap non-HTML content in a basic HTML structure for display
-      return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:system-ui,sans-serif;padding:20px;color:#333;background:#f9f9f9}</style></head><body><pre style="white-space:pre-wrap;word-break:break-all;font-size:14px">${previewState.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre></body></html>`
+    if (hasReal) return previewContent
+    // 非 HTML 但非骨架/降级：原样包裹展示（尽量不丢内容）
+    if (previewContent && previewContent.trim() && !isSkeleton && !degradedDetected && !isValidHtml(previewContent)) {
+      return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:system-ui,sans-serif;padding:20px;color:#333;background:#f9f9f9}</style></head><body><pre style="white-space:pre-wrap;word-break:break-all;font-size:14px">${previewContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre></body></html>`
     }
     return ''
-  }, [previewState])
+  }, [hasReal, previewContent, isSkeleton, degradedDetected])
+
+  // ===== 渲染分支 =====
+  let body
+  if (hasReal) {
+    body = (
+      <div className="flex flex-col items-center justify-center w-full h-full">
+        {showPreservedBanner && (
+          <div className="mb-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded-lg px-3 py-1.5">
+            <AlertCircle className="w-3.5 h-3.5" />
+            上次生成未成功，当前显示已为你保留的代码
+          </div>
+        )}
+        {genStatus === 'success' && genSource === 'builtin' && (
+          <div className="mb-2 flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 bg-sky-500/10 rounded-lg px-3 py-1.5">
+            <AlertCircle className="w-3.5 h-3.5" />
+            LLM 暂时不可用，本次展示离线内置应用
+          </div>
+        )}
+        <div style={{ width: currentDevice.width, height: currentDevice.height, maxWidth: '100%', maxHeight: '100%' }}
+          className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
+          <iframe ref={iframeRef} key={refreshKey}
+            srcDoc={iframeContent}
+            title="Preview"
+            className="w-full h-full border-0"
+            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
+            style={{ pointerEvents: 'auto' }} />
+        </div>
+      </div>
+    )
+  } else if (genStatus === 'connecting') {
+    body = <ProgressCard stage="已连接，正在理解你的需求…" />
+  } else if (genStatus === 'streaming') {
+    // 流式实时预览：增量 HTML 具备结构后即时渲染；否则展示骨架进度
+    if (genPartial && looksLikeHtml(genPartial)) {
+      body = (
+        <div className="flex flex-col items-center justify-center w-full h-full">
+          <div className="mb-2 flex items-center gap-1.5 text-xs text-primary bg-primary/10 rounded-lg px-3 py-1.5">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            </span>
+            正在实时生成预览…
+          </div>
+          <div style={{ width: currentDevice.width, height: currentDevice.height, maxWidth: '100%', maxHeight: '100%' }}
+            className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
+            <iframe key={refreshKey} srcDoc={genPartial} title="Live Preview"
+              className="w-full h-full border-0"
+              sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin" />
+          </div>
+        </div>
+      )
+    } else {
+      body = <ProgressCard stage="正在生成页面，即将呈现…" />
+    }
+  } else if (genStatus === 'error') {
+    body = (
+      <div className="text-center max-w-md">
+        <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-red-500/10 flex items-center justify-center">
+          <AlertTriangle className="w-7 h-7 text-red-500" />
+        </div>
+        <p className="text-sm font-semibold text-red-500 mb-1">生成失败</p>
+        <p className="text-xs text-content-muted mb-4 whitespace-pre-wrap break-words">{genMessage || '生成服务暂时不可用，请稍后重试。'}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button onClick={handleRetry} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-medium hover:opacity-90 transition focus-ring">
+            <RotateCcw className="w-3.5 h-3.5" />重新生成
+          </button>
+        </div>
+        <p className="text-xs text-content-subtle mt-4 flex items-center justify-center gap-1"><Lightbulb className="w-3.5 h-3.5" />也可以试试这些示例</p>
+        <ExampleChips onUseExample={handleUseExample} />
+      </div>
+    )
+  } else if (genStatus === 'degraded' || degradedDetected) {
+    body = (
+      <div className="text-center max-w-md">
+        <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-amber-500/10 flex items-center justify-center">
+          <AlertTriangle className="w-7 h-7 text-amber-500" />
+        </div>
+        <p className="text-sm font-semibold text-amber-500 mb-1">这次没能生成真实页面</p>
+        <p className="text-xs text-content-muted mb-4 whitespace-pre-wrap break-words">
+          {genMessage || '服务端返回的是通用兜底页（可能模型暂时不可用）。你可以重试，或换个更具体的描述。'}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button onClick={handleRetry} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-medium hover:opacity-90 transition focus-ring">
+            <RotateCcw className="w-3.5 h-3.5" />重新生成
+          </button>
+        </div>
+        <p className="text-xs text-content-subtle mt-4 flex items-center justify-center gap-1"><Lightbulb className="w-3.5 h-3.5" />换个更具体的描述试试</p>
+        <ExampleChips onUseExample={handleUseExample} />
+      </div>
+    )
+  } else if (iframeContent) {
+    // 非 HTML 纯文本等边缘内容，原样展示（不空白）
+    body = (
+      <div style={{ width: currentDevice.width, height: currentDevice.height, maxWidth: '100%', maxHeight: '100%' }}
+        className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
+        <iframe ref={iframeRef} key={refreshKey} srcDoc={iframeContent} title="Preview"
+          className="w-full h-full border-0"
+          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin" />
+      </div>
+    )
+  } else {
+    // 空态：首次进入，给明确的引导 + 一键示例，绝不空白
+    body = (
+      <div className="text-center max-w-md">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+          <Sparkles className="w-8 h-8 text-white" />
+        </div>
+        <p className="text-sm font-semibold text-content mb-1">还没有可预览的页面</p>
+        <p className="text-xs text-content-muted mb-2">在左侧描述你想要的应用，或点一个示例直接开始</p>
+        <ExampleChips onUseExample={handleUseExample} />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col h-full bg-surface">
@@ -107,20 +268,20 @@ export default function PreviewArea() {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-content-subtle">{currentDevice.label}</span>
-          {previewState.status === 'valid' && (
+          {hasReal && (
             <span className="text-xs text-green-500 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />有效
             </span>
           )}
-          {previewState.status === 'error' && (
+          {(genStatus === 'error' || degradedDetected) && !hasReal && (
             <span className="text-xs text-red-500 flex items-center gap-1">
-              <AlertCircle className="w-3 h-3" />错误
+              <AlertCircle className="w-3 h-3" />未完成
             </span>
           )}
           <button onClick={handleRefresh} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="刷新预览">
             <RefreshCw className="w-4 h-4" />
           </button>
-          {previewState.status === 'valid' && (
+          {hasReal && (
             <button onClick={handleOpenInNewTab} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="新窗口打开">
               <ExternalLink className="w-4 h-4" />
             </button>
@@ -128,42 +289,9 @@ export default function PreviewArea() {
         </div>
       </div>
 
-      {/* Preview iframe */}
+      {/* Preview area */}
       <div className="flex-1 overflow-auto bg-surface-hover flex items-center justify-center p-4">
-        {previewState.status === 'empty' ? (
-          <div className="text-center text-content-muted">
-            <Eye className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">在对话区发送消息以生成代码</p>
-            <p className="text-xs text-content-subtle mt-1">生成的应用将在此处实时预览</p>
-          </div>
-        ) : previewState.status === 'error' ? (
-          <div className="text-center max-w-md">
-            <AlertCircle className="w-12 h-12 mx-auto mb-3 text-red-500 opacity-60" />
-            <p className="text-sm font-medium text-red-500 mb-2">{previewState.message}</p>
-            <p className="text-xs text-content-muted mb-4">后端返回的内容不包含有效的HTML代码</p>
-            {previewState.detail && (
-              <div className="bg-surface-active rounded-lg p-3 text-left">
-                <p className="text-xs text-content-subtle font-mono break-all">{previewState.detail}</p>
-              </div>
-            )}
-            <p className="text-xs text-content-subtle mt-4">请尝试重新生成或修改描述后重试</p>
-          </div>
-        ) : iframeContent ? (
-          <div style={{ width: currentDevice.width, height: currentDevice.height, maxWidth: '100%', maxHeight: '100%' }}
-            className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
-            <iframe ref={iframeRef} key={refreshKey}
-              srcDoc={iframeContent}
-              title="Preview"
-              className="w-full h-full border-0"
-              sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
-              style={{ pointerEvents: 'auto' }} />
-          </div>
-        ) : (
-          <div className="text-center text-content-muted">
-            <FileX className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">暂无可预览的内容</p>
-          </div>
-        )}
+        {body}
       </div>
     </div>
   )

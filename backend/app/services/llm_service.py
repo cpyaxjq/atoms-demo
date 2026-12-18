@@ -51,7 +51,7 @@ SYSTEM_PROMPT = """You are an expert web developer AI assistant. Your task is to
 - Add comments for complex logic sections
 """
 
-# Max tokens for LLM generation
+# Fallback defaults; prefer the values in settings (see app/config.py)
 MAX_TOKENS = 16384
 
 # HTTP timeout in seconds
@@ -65,11 +65,24 @@ class LLMService:
     """Service for interacting with LLM APIs (OpenAI-compatible)."""
 
     def __init__(self):
-        self.base_url = settings.llm_api_base_url
+        # Normalize base URL: strip trailing slashes so "{base}/chat/completions"
+        # never becomes "//chat/completions". The gateway base is expected to end
+        # with "/v1" (e.g. https://vista.techstar.com.cn:30096/v1), producing the
+        # final endpoint ".../v1/chat/completions".
+        self.base_url = (settings.llm_api_base_url or "").rstrip("/")
         self.api_key = settings.llm_api_key
         self.model = settings.llm_model
         self.enabled = settings.llm_enabled
         self.verify_ssl = settings.llm_verify_ssl
+        self.max_tokens = getattr(settings, "llm_max_tokens", MAX_TOKENS)
+        self.timeout = getattr(settings, "llm_timeout", HTTP_TIMEOUT)
+        self.thinking_disabled = getattr(settings, "llm_thinking_disabled", True)
+        if self.enabled and not self.base_url.endswith("/v1"):
+            logger.warning(
+                "LLM base URL '%s' does not end with '/v1'; final endpoint will be '%s/chat/completions'. "
+                "Verify LLM_API_BASE_URL includes the /v1 suffix.",
+                self.base_url, self.base_url,
+            )
 
     def _get_headers(self) -> dict:
         return {
@@ -128,10 +141,13 @@ class LLMService:
             "messages": messages,
             "stream": stream,
             "temperature": 0.7,
-            "max_tokens": MAX_TOKENS,
-            # Disable thinking mode for faster, direct output
-            "thinking": {"type": "disabled"},
+            "max_tokens": self.max_tokens,
         }
+        # Disable thinking mode for faster, direct output. Some OpenAI-compatible
+        # gateways reject unknown fields (HTTP 400), so this is toggleable via
+        # LLM_THINKING_DISABLED env var (config: llm_thinking_disabled).
+        if self.thinking_disabled:
+            payload["thinking"] = {"type": "disabled"}
         return payload
 
     async def generate(
@@ -157,18 +173,31 @@ class LLMService:
 
         url = "{base}/chat/completions".format(base=self.base_url)
         payload = self._get_payload(prompt, stream=False, current_code=current_code, history=history, model=model)
+        logger.info(
+            "LLM request (non-stream): url=%s model=%s max_tokens=%s timeout=%s thinking_disabled=%s",
+            url, payload["model"], self.max_tokens, self.timeout, self.thinking_disabled,
+        )
 
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, verify=self.verify_ssl) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, verify=self.verify_ssl) as client:
             try:
                 resp = await client.post(url, headers=self._get_headers(), json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-                return data["choices"][0]["message"]["content"]
+                choices = data.get("choices") or []
+                if not choices:
+                    raise RuntimeError("LLM 响应缺少 choices（网关返回空结果）")
+                message = choices[0].get("message") or {}
+                return message.get("content") or ""
             except httpx.HTTPStatusError as e:
-                logger.error("LLM API HTTP error: {error}".format(error=e))
+                body = ""
+                try:
+                    body = e.response.text[:500]
+                except Exception:
+                    pass
+                logger.error("LLM API HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
                 raise
             except Exception as e:
-                logger.error("LLM API error: {error}".format(error=e))
+                logger.error("LLM API error: %s", e, exc_info=True)
                 raise
 
     async def generate_stream(
@@ -191,8 +220,15 @@ class LLMService:
 
         url = "{base}/chat/completions".format(base=self.base_url)
         payload = self._get_payload(prompt, stream=True, current_code=current_code, history=history, model=model)
+        logger.info(
+            "LLM request (stream): url=%s model=%s max_tokens=%s timeout=%s thinking_disabled=%s history_len=%s has_current_code=%s",
+            url, payload["model"], self.max_tokens, self.timeout, self.thinking_disabled,
+            len(history or []), bool(current_code),
+        )
 
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, verify=self.verify_ssl) as client:
+        chunk_count = 0
+        total_chars = 0
+        async with httpx.AsyncClient(timeout=self.timeout, verify=self.verify_ssl) as client:
             try:
                 async with client.stream(
                     "POST", url, headers=self._get_headers(), json=payload
@@ -207,14 +243,47 @@ class LLMService:
                                 break
                             try:
                                 data = json.loads(data_str)
-                                delta = data.get("choices", [{}])[0].get("delta", {})
-                                content = delta.get("content", "")
+                                # Fatal bug fix: the gateway emits a final usage /
+                                # keep-alive chunk with "choices": [] (key present,
+                                # empty list). `data.get("choices", [{}])[0]` does NOT
+                                # apply the default when the key exists -> `[][0]`
+                                # raises IndexError, which previously aborted the whole
+                                # stream and fell back to a placeholder page, discarding
+                                # the already-streamed real content. Use `or []` and skip.
+                                choices = data.get("choices") or []
+                                if not choices:
+                                    continue
+                                delta = choices[0].get("delta") or {}
+                                content = delta.get("content") or ""
                                 if content:
+                                    chunk_count += 1
+                                    total_chars += len(content)
                                     yield content
-                            except json.JSONDecodeError:
+                            except (json.JSONDecodeError, IndexError, KeyError, TypeError):
                                 continue
+                if chunk_count == 0:
+                    # Empty stream is a real failure — surface it instead of
+                    # silently falling back to a placeholder page.
+                    logger.error(
+                        "LLM stream returned no content chunks (model=%s). "
+                        "Possible causes: thinking mode not disabled, max_tokens too small, "
+                        "or gateway rejected the request silently.",
+                        payload["model"],
+                    )
+                    raise RuntimeError(
+                        "LLM 返回了空内容（0 个 chunk）。可能是模型 thinking 未关闭、max_tokens 过小或网关异常。"
+                    )
+                logger.info("LLM stream finished: chunks=%s chars=%s", chunk_count, total_chars)
+            except httpx.HTTPStatusError as e:
+                body = ""
+                try:
+                    body = e.response.text[:500]
+                except Exception:
+                    pass
+                logger.error("LLM streaming HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
+                raise
             except Exception as e:
-                logger.error("LLM streaming error: {error}".format(error=e))
+                logger.error("LLM streaming error: %s", e, exc_info=True)
                 raise
 
 

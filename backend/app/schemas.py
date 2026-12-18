@@ -1,5 +1,5 @@
 """Pydantic schemas for request/response validation."""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List, Any, Dict
 from datetime import datetime
 
@@ -24,6 +24,21 @@ class ProjectUpdate(BaseModel):
     status: Optional[str] = None
 
 
+class ProjectFileMeta(BaseModel):
+    """Metadata of a virtual project file (no content)."""
+    path: str
+    language: str = ""
+    size: int = 0
+
+
+class FileContentResponse(BaseModel):
+    """Full content of a single virtual project file."""
+    path: str
+    content: str = ""
+    language: str = ""
+    size: int = 0
+
+
 class ProjectResponse(BaseModel):
     id: int
     title: str
@@ -31,6 +46,7 @@ class ProjectResponse(BaseModel):
     prompt: str
     generated_code: str
     html_content: str
+    files: List[ProjectFileMeta] = Field(default_factory=list)
     status: str
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
@@ -50,7 +66,16 @@ class ChatRequest(BaseModel):
     stream: bool = True
     current_code: Optional[str] = Field(None, description="Current HTML code for iterative modification")
     history: Optional[List[HistoryMessage]] = Field(None, description="Conversation history for iterative edits")
+    # The frontend sends the conversation as `messages`; accept it as an alias
+    # of `history` so iterative modification does not silently lose context.
+    messages: Optional[List[HistoryMessage]] = Field(None, description="Alias of history (frontend field)")
     model: Optional[str] = Field(None, description="Model to use (defaults to LLM_MODEL)")
+
+    @model_validator(mode="after")
+    def _alias_messages_to_history(self):
+        if not self.history and self.messages:
+            self.history = self.messages
+        return self
 
 
 class ChatResponse(BaseModel):
@@ -58,6 +83,7 @@ class ChatResponse(BaseModel):
     message: str
     code: str = ""
     html_content: str = ""
+    files: List[ProjectFileMeta] = Field(default_factory=list)
     project_id: Optional[int] = None
     revision_number: Optional[int] = None
 

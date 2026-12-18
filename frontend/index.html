@@ -2,6 +2,26 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- 首屏主题预设：在样式/React 加载前根据本地存储应用主题，消除深浅色切换闪白(FOUC) -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('atoms-theme');
+          var theme = 'dark';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            theme = (parsed && parsed.state && parsed.state.theme) || 'dark';
+          }
+          var root = document.documentElement;
+          if (theme === 'dark') root.classList.add('dark');
+          // 与 index.css 中的 --surface 保持一致，避免首帧底色跳变
+          root.style.backgroundColor = theme === 'dark' ? '#0f0f14' : '#ffffff';
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = '#0f0f14';
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Atoms-Demo - AI Agent驱动的代码生成平台" />
