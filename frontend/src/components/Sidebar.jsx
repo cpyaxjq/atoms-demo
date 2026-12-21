@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   MessageSquare,
@@ -14,7 +14,9 @@ import {
 } from 'lucide-react'
 import { useThemeStore } from '../store/themeStore'
 import { useChatStore } from '../store/chatStore'
-import SettingsModal from './SettingsModal'
+
+// 懒加载设置弹窗：仅在用户点击设置时加载
+const SettingsModal = lazy(() => import('./SettingsModal'))
 
 const NAV_ITEMS = [
   { id: 'chat', label: 'AI 对话', icon: MessageSquare },
@@ -183,7 +185,9 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
       </div>
     </motion.aside>
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Suspense fallback={null}>
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      </Suspense>
     </React.Fragment>
   )
 }

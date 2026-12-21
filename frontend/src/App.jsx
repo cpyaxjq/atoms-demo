@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Code2, Eye, Columns2, Maximize2, PanelLeftOpen, MessageSquare, Menu, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -6,9 +6,6 @@ import Sidebar from './components/Sidebar'
 import ChatArea from './components/ChatArea'
 import EditorPanel from './components/EditorPanel'
 import PreviewArea from './components/PreviewArea'
-import ProjectPanel from './components/ProjectPanel'
-import TemplateGallery from './components/TemplateGallery'
-import VersionHistory from './components/VersionHistory'
 import SplitPane from './components/SplitPane'
 import { useThemeStore } from './store/themeStore'
 import { useChatStore } from './store/chatStore'
@@ -17,6 +14,18 @@ import { useGenerationStore } from './store/generationStore'
 import { useProjectStore } from './store/projectStore'
 import { projectApi } from './api/client'
 import { generateFallbackCode } from './utils/fallbackCode'
+
+// 路由级懒加载：非首屏视图按需加载，减小首屏 JS 体积
+const ProjectPanel = lazy(() => import('./components/ProjectPanel'))
+const TemplateGallery = lazy(() => import('./components/TemplateGallery'))
+const VersionHistory = lazy(() => import('./components/VersionHistory'))
+
+// 懒加载 fallback：轻量内联加载指示器
+const LazyFallback = () => (
+  <div className="flex items-center justify-center h-full">
+    <div className="text-sm text-content-subtle animate-pulse">加载中…</div>
+  </div>
+)
 
 // Split pane layout modes for the chat view
 const LAYOUT_MODES = {
@@ -212,14 +221,16 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
         {/* Version History panel (slide-in overlay) */}
         <AnimatePresence>
           {showHistory && projectId && (
-            <VersionHistory
-              projectId={projectId}
-              onClose={() => setShowHistory(false)}
-              onRestore={() => {
-                // Optionally close history after restore
-                // setShowHistory(false)
-              }}
-            />
+            <Suspense fallback={<LazyFallback />}>
+              <VersionHistory
+                projectId={projectId}
+                onClose={() => setShowHistory(false)}
+                onRestore={() => {
+                  // Optionally close history after restore
+                  // setShowHistory(false)
+                }}
+              />
+            </Suspense>
           )}
         </AnimatePresence>
       </div>
@@ -455,12 +466,16 @@ export default function App() {
           )}
           {activeView === 'projects' && (
             <motion.div key="projects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="absolute inset-0">
-              <ProjectPanel onOpenProject={handleOpenProject} />
+              <Suspense fallback={<LazyFallback />}>
+                <ProjectPanel onOpenProject={handleOpenProject} />
+              </Suspense>
             </motion.div>
           )}
           {activeView === 'templates' && (
             <motion.div key="templates" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="absolute inset-0">
-              <TemplateGallery onUseTemplate={handleUseTemplate} />
+              <Suspense fallback={<LazyFallback />}>
+                <TemplateGallery onUseTemplate={handleUseTemplate} />
+              </Suspense>
             </motion.div>
           )}
         </div>
