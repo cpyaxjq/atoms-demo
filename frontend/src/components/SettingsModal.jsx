@@ -185,7 +185,7 @@ export default function SettingsModal({ open, onClose }) {
                       value={form.api_base_url}
                       onChange={(e) => setForm({ ...form, api_base_url: e.target.value })}
                       placeholder={settings?.api_base_url_configured ? '已配置（已隐藏），留空则不修改' : 'https://api.openai.com/v1'}
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all font-mono"
+                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-mono"
                     />
                     <p className="text-[11px] text-content-subtle">OpenAI 兼容格式的 API 端点，需包含 /v1</p>
                   </div>
@@ -204,7 +204,7 @@ export default function SettingsModal({ open, onClose }) {
                         value={form.api_key}
                         onChange={(e) => setForm({ ...form, api_key: e.target.value })}
                         placeholder={settings?.api_key_configured ? '••••••••（留空则不修改）' : 'sk-...'}
-                        className="w-full px-3.5 py-2.5 pr-20 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all font-mono"
+                        className="w-full px-3.5 py-2.5 pr-20 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-mono"
                       />
                       <button
                         onClick={() => setShowKey(!showKey)}
@@ -224,7 +224,7 @@ export default function SettingsModal({ open, onClose }) {
                       value={form.model}
                       onChange={(e) => setForm({ ...form, model: e.target.value })}
                       placeholder="glm-5.4"
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all font-mono"
+                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-mono"
                     />
                   </div>
 
@@ -237,7 +237,7 @@ export default function SettingsModal({ open, onClose }) {
                       value={form.extra_models}
                       onChange={(e) => setForm({ ...form, extra_models: e.target.value })}
                       placeholder="glm-5.3-flash,deepseek-flash"
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all font-mono"
+                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-xl text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-mono"
                     />
                     <p className="text-[11px] text-content-subtle">逗号分隔的额外模型名称</p>
                   </div>

@@ -28,16 +28,16 @@ function ProgressCard({ stage }) {
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" />
           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary" />
         </span>
-        <p className="text-sm">{stage || '正在生成页面…'}</p>
+        <p className="text-sm font-medium">{stage || '正在生成页面…'}</p>
       </div>
       <div className="space-y-2.5">
-        <div className="h-6 w-2/3 rounded-md shimmer-bg mx-auto" />
-        <div className="h-3 w-full rounded-md shimmer-bg" />
-        <div className="h-3 w-5/6 rounded-md shimmer-bg" />
-        <div className="h-24 w-full rounded-lg shimmer-bg" />
-        <div className="h-3 w-1/2 rounded-md shimmer-bg" />
+        <div className="h-7 w-2/3 rounded-lg shimmer-bg mx-auto" />
+        <div className="h-3.5 w-full rounded-md shimmer-bg" />
+        <div className="h-3.5 w-5/6 rounded-md shimmer-bg" />
+        <div className="h-28 w-full rounded-xl shimmer-bg" />
+        <div className="h-3.5 w-1/2 rounded-md shimmer-bg" />
       </div>
-      <p className="text-xs text-content-subtle text-center mt-4">正在实时生成，请稍候…</p>
+      <p className="text-xs text-content-subtle text-center mt-5">正在实时生成，请稍候…</p>
     </div>
   )
 }
@@ -279,11 +279,11 @@ export default function PreviewArea({ onRequestGenerate }) {
     // 空态：首次进入，给明确的引导 + 一键示例，绝不空白
     body = (
       <div className="text-center max-w-md">
-        <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow float-animation">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow float-animation">
           <Sparkles className="w-8 h-8 text-white" />
         </div>
-        <p className="text-sm font-semibold text-content mb-1">还没有可预览的页面</p>
-        <p className="text-xs text-content-muted mb-1">在左侧描述你想要的应用，或点一个示例直接开始</p>
+        <p className="text-sm font-semibold text-content mb-1.5">还没有可预览的页面</p>
+        <p className="text-xs text-content-muted mb-4 leading-relaxed">在左侧描述你想要的应用，或点一个示例直接开始</p>
         <ExampleChips onUseExample={handleUseExample} />
       </div>
     )
@@ -292,14 +292,15 @@ export default function PreviewArea({ onRequestGenerate }) {
   return (
     <div className="flex flex-col h-full bg-surface">
       {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5 shrink-0">
+      <div className="flex items-center justify-between border-b border-border px-4 py-2.5 shrink-0 bg-surface">
         <div className="flex items-center gap-1">
           {DEVICES.map((d) => {
             const Icon = d.icon
             return (
               <button key={d.id} onClick={() => setDevice(d.id)}
-                className={`p-2 rounded-lg transition-colors ${
-                  device === d.id ? 'bg-surface-active text-primary' : 'text-content-muted hover:bg-surface-hover hover:text-content'}`}>
+                className={`p-2 rounded-lg transition-all focus-ring ${
+                  device === d.id ? 'bg-surface-active text-primary' : 'text-content-muted hover:bg-surface-hover hover:text-content'}`}
+                title={d.label}>
                 <Icon className="w-4 h-4" />
               </button>
             )

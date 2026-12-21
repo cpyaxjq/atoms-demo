@@ -89,7 +89,7 @@ export default function ProjectPanel({ onOpenProject }) {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-content-subtle" />
           <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索项目..." className="w-full pl-10 pr-4 py-2.5 bg-surface-hover border border-border rounded-lg text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary transition-colors" />
+            placeholder="搜索项目..." className="w-full pl-10 pr-4 py-2.5 bg-surface-hover border border-border rounded-lg text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all" />
         </div>
       </div>
 

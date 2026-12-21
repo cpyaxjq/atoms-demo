@@ -26,8 +26,8 @@ const LAYOUT_MODES = {
   'preview-only': { chat: 0, editor: 0, preview: 1 },
 }
 
-// Initial panel sizes for split mode
-const DEFAULT_SIZES = [30, 35, 35]
+// Initial panel sizes for split mode — optimized for better preview space
+const DEFAULT_SIZES = [28, 32, 40]
 
 function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
   const { messages, clearMessages, loadFromProject, currentProjectId } = useChatStore()
@@ -156,7 +156,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
           {hasChat && chatCollapsed && (
             <button
               onClick={() => setChatCollapsed(false)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:bg-surface-hover transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:bg-surface-hover transition-all focus-ring"
               title="展开对话栏"
             >
               <PanelLeftOpen className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
         <div className="flex items-center gap-3">
           {/* Model indicator */}
           {projectId && (
-            <span className="text-xs text-content-subtle hidden sm:inline">
+            <span className="text-xs text-content-subtle hidden sm:inline tabular-nums">
               项目 #{String(projectId).slice(-6)}
             </span>
           )}
@@ -274,7 +274,7 @@ function NarrowStackLayout({ panels, hasChat, hasEditor, hasPreview, chatCollaps
 function LayoutButton({ active, onClick, icon: Icon, label }) {
   return (
     <button onClick={onClick}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all focus-ring ${
         active ? 'bg-surface-active text-primary' : 'text-content-muted hover:bg-surface-hover hover:text-content'}`}>
       <Icon className="w-3.5 h-3.5" />
       <span className="hidden sm:inline">{label}</span>

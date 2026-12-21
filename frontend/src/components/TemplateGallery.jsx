@@ -63,14 +63,14 @@ export default function TemplateGallery({ onUseTemplate }) {
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-content-subtle" />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索模板..." className="w-full pl-10 pr-4 py-2.5 bg-surface-hover border border-border rounded-lg text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary transition-colors" />
+            placeholder="搜索模板..." className="w-full pl-10 pr-4 py-2.5 bg-surface-hover border border-border rounded-lg text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all" />
         </div>
 
         {/* Categories */}
         <div className="flex flex-wrap gap-2">
           {TEMPLATE_CATEGORIES.map((cat) => (
             <button key={cat} onClick={() => setCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all focus-ring ${
                 category === cat
                   ? 'bg-primary text-white'
                   : 'bg-surface-hover text-content-muted hover:bg-surface-active hover:text-content border border-border'}`}>
