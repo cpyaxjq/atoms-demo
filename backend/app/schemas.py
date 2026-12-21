@@ -60,7 +60,7 @@ class HistoryMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    prompt: str = Field(..., min_length=1, description="Natural language description of the app to generate")
+    prompt: str = Field(..., min_length=1, max_length=10000, description="Natural language description of the app to generate")
     project_id: Optional[int] = None
     template_id: Optional[int] = None
     stream: bool = True

@@ -5,10 +5,12 @@ Key upgrades v2:
 - Revision creation on each generation
 - Chat message persistence for session recovery
 - SSE with proper no-buffering headers
+- SSE heartbeat keepalive (every 15s) to prevent proxy/browser timeout
 - Python 3.9 compatible
 """
 import json
 import logging
+import asyncio
 from typing import Optional, List, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -24,6 +26,10 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# SSE heartbeat interval (seconds). Sends a comment line to keep the
+# connection alive through proxies / load balancers with idle timeouts.
+SSE_HEARTBEAT_INTERVAL = 15.0
 
 
 def _history_to_dicts(history: Optional[List[HistoryMessage]]) -> Optional[List[Dict[str, str]]]:
@@ -48,13 +54,18 @@ async def _create_revision(
     html_content: str,
     model: str,
 ) -> int:
-    """Create a new revision for a project. Returns revision_number."""
-    # Count existing revisions
+    """Create a new revision for a project. Returns revision_number.
+
+    Uses MAX(revision_number)+1 instead of COUNT+1 to avoid gaps when old
+    revisions are deleted and to be resilient to concurrent inserts.
+    """
     result = await session.execute(
-        select(func.count(ProjectRevision.id)).where(ProjectRevision.project_id == project_id)
+        select(func.max(ProjectRevision.revision_number)).where(
+            ProjectRevision.project_id == project_id
+        )
     )
-    count = result.scalar() or 0
-    revision_number = count + 1
+    max_rev = result.scalar() or 0
+    revision_number = max_rev + 1
 
     revision = ProjectRevision(
         project_id=project_id,
@@ -192,6 +203,10 @@ async def _stream_generator(
       done  -> {"content", "source", "degraded"}
       error -> {"message", "reason", "code", "project_id", "can_retry"}
 
+    Heartbeat: every 15s of idle, a SSE comment (``: heartbeat\\n\\n``) is
+    emitted.  Browsers and proxies treat comment lines as no-op, but they
+    reset the idle timer so the connection is not prematurely closed.
+
     Persistence policy: only write generated_code when the model actually
     produced new code (LLM success or matching builtin fallback). On a pure
     failure we PRESERVE the existing code and mark the project status "error"
@@ -206,9 +221,25 @@ async def _stream_generator(
     error_message = None
 
     try:
-        async for chunk in code_generator.generate_stream(
+        # Wrap the code generator stream with heartbeat interleaving.
+        # We poll the generator with a timeout; if no chunk arrives within
+        # SSE_HEARTBEAT_INTERVAL seconds, we emit a comment line.
+        gen = code_generator.generate_stream(
             prompt, current_code=current_code, history=history, model=model
-        ):
+        )
+        gen_done = False
+
+        while not gen_done:
+            try:
+                chunk = await asyncio.wait_for(gen.__anext__(), timeout=SSE_HEARTBEAT_INTERVAL)
+            except asyncio.TimeoutError:
+                # No data for a while — send heartbeat comment
+                yield ": heartbeat\n\n"
+                continue
+            except StopAsyncIteration:
+                gen_done = True
+                break
+
             try:
                 data = json.loads(chunk)
             except json.JSONDecodeError:
