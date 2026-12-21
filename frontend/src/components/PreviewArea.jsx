@@ -70,6 +70,45 @@ export default function PreviewArea({ onRequestGenerate }) {
   const genSource = useGenerationStore((s) => s.source)
   const genPartial = useGenerationStore((s) => s.partial)
 
+  // 流式预览节流:LLM 每 chunk 触发一次 setStatus,srcDoc 全量重载 iframe
+  // 会造成数千次 document 重载 -> 渲染进程内存暴涨,生成后期白屏/黑屏。
+  // 500ms 节流 + 60KB 截断,保证生成全程预览流畅。
+  const [throttledPartial, setThrottledPartial] = useState('')
+  const lastUpdateRef = useRef(0)
+  const timerRef = useRef(null)
+  useEffect(() => {
+    if (genStatus !== 'streaming') {
+      if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
+      lastUpdateRef.current = 0
+      return
+    }
+    const now = Date.now()
+    if (now - lastUpdateRef.current >= 500) {
+      lastUpdateRef.current = now
+      setThrottledPartial(genPartial)
+    } else if (!timerRef.current) {
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null
+        lastUpdateRef.current = Date.now()
+        setThrottledPartial(useGenerationStore.getState().partial)
+      }, 500 - (now - lastUpdateRef.current))
+    }
+  }, [genPartial, genStatus])
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current) }, [])
+
+  // 流式预览 HTML:使用节流后的 partial;超 60KB 截断并补全结尾标签,
+  // 避免大文档反复全量重建 iframe document 导致渲染进程内存暴涨。
+  const partialHtml = useMemo(() => {
+    let html = throttledPartial || ''
+    if (!html) return ''
+    if (html.length > 60000) {
+      const head = html.slice(0, 60000)
+      const closeIdx = head.lastIndexOf('</body>')
+      html = closeIdx > 0 ? head.slice(0, closeIdx) + '</body></html>' : head + '…</body></html>'
+    }
+    return html
+  }, [throttledPartial])
+
   const currentDevice = DEVICES.find((d) => d.id === device) || DEVICES[0]
 
   // Build the HTML content for the iframe
@@ -160,7 +199,7 @@ export default function PreviewArea({ onRequestGenerate }) {
             srcDoc={iframeContent}
             title="Preview"
             className="w-full h-full border-0"
-            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
+            sandbox="allow-scripts allow-forms allow-modals allow-popups"
             style={{ pointerEvents: 'auto' }} />
         </div>
       </div>
@@ -169,7 +208,7 @@ export default function PreviewArea({ onRequestGenerate }) {
     body = <ProgressCard stage="已连接，正在理解你的需求…" />
   } else if (genStatus === 'streaming') {
     // 流式实时预览：增量 HTML 具备结构后即时渲染；否则展示骨架进度
-    if (genPartial && looksLikeHtml(genPartial)) {
+    if (partialHtml && looksLikeHtml(partialHtml)) {
       body = (
         <div className="flex flex-col items-center justify-center w-full h-full">
           <div className="mb-2 flex items-center gap-1.5 text-xs text-primary bg-primary/10 rounded-lg px-3 py-1.5">
@@ -181,9 +220,9 @@ export default function PreviewArea({ onRequestGenerate }) {
           </div>
           <div style={{ width: currentDevice.width, height: currentDevice.height, maxWidth: '100%', maxHeight: '100%' }}
             className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
-            <iframe key={refreshKey} srcDoc={genPartial} title="Live Preview"
+            <iframe key={refreshKey} srcDoc={partialHtml} title="Live Preview"
               className="w-full h-full border-0"
-              sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin" />
+              sandbox="allow-scripts allow-forms allow-modals allow-popups" />
           </div>
         </div>
       )
@@ -233,7 +272,7 @@ export default function PreviewArea({ onRequestGenerate }) {
         className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
         <iframe ref={iframeRef} key={refreshKey} srcDoc={iframeContent} title="Preview"
           className="w-full h-full border-0"
-          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin" />
+          sandbox="allow-scripts allow-forms allow-modals allow-popups" />
       </div>
     )
   } else {
