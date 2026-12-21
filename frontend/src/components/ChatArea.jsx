@@ -242,6 +242,18 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
     }
   }, [input])
 
+  // 「新建对话」等外部操作把生成状态重置为 idle 时,中止进行中的 SSE,
+  // 避免流回调继续往已清空的会话里写状态（偶发黑屏的诱因之一）。
+  const wasStreamingRef = useRef(false)
+  useEffect(() => {
+    if (genStatus !== 'idle' && genStatus !== '') wasStreamingRef.current = true
+    else if (wasStreamingRef.current) {
+      wasStreamingRef.current = false
+      abortControllerRef.current?.abort()
+      setStreaming(false); setStreamContent(''); setThinkContent('')
+    }
+  }, [genStatus, setStreaming, setStreamContent])
+
   const handleSend = useCallback(async (promptText) => {
     const prompt = (promptText || input.trim() || '').trim()
     if (!prompt || isStreaming) return

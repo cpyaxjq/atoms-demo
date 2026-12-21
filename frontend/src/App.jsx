@@ -13,6 +13,7 @@ import SplitPane from './components/SplitPane'
 import { useThemeStore } from './store/themeStore'
 import { useChatStore } from './store/chatStore'
 import { useEditorStore } from './store/editorStore'
+import { useGenerationStore } from './store/generationStore'
 import { useProjectStore } from './store/projectStore'
 import { projectApi } from './api/client'
 import { generateFallbackCode } from './utils/fallbackCode'
@@ -58,6 +59,13 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
   const handleNewChat = () => {
     clearMessages()
     onNewChat?.()
+  }
+
+  // 「新建对话」全局清理：中止进行中的生成流、重置生成状态与编辑器，
+  // 否则残留的 streaming 状态/大 HTML 会在面板重挂载时偶发黑屏。
+  const resetWorkspace = () => {
+    useGenerationStore.getState().reset()
+    setFiles([{ name: 'index.html', language: 'html', content: '' }])
   }
 
   const handleCodeGenerated = ({ code, files }) => {
@@ -371,6 +379,7 @@ export default function App() {
     useChatStore.getState().clearMessages()
     useChatStore.getState().setCurrentProjectId(null)
     setCurrentProject(null)
+    resetWorkspace()
   }
 
   const handleUseTemplate = async (template) => {
