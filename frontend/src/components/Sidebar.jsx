@@ -80,17 +80,18 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
       <div className="p-3 shrink-0">
         <button
           onClick={onNewChat}
+          aria-label="新建对话"
           className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-gradient-to-r from-primary to-accent text-white font-medium text-sm hover:opacity-90 transition-opacity focus-ring shadow-glow-sm ${
             collapsed ? 'justify-center' : ''
           }`}
         >
-          <Plus className="w-4 h-4 shrink-0" />
+          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
           {!collapsed && <span>新建对话</span>}
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto py-1">
+      <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto py-1" aria-label="主导航">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const isActive = activeView === item.id
@@ -98,13 +99,15 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
             <button
               key={item.id}
               onClick={() => handleNav(item.id)}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all focus-ring ${
                 isActive
                   ? 'bg-surface-active text-primary'
                   : 'text-content-muted hover:bg-surface-hover hover:text-content'
               } ${collapsed ? 'justify-center' : ''}`}
             >
-              <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-primary' : ''}`} />
+              <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-primary' : ''}`} aria-hidden="true" />
               {!collapsed && <span>{item.label}</span>}
               {!collapsed && isActive && (
                 <motion.div
@@ -141,21 +144,23 @@ export default function Sidebar({ activeView, setActiveView, collapsed, setColla
       <div className="p-3 border-t border-border space-y-1 shrink-0">
         <button
           onClick={() => setSettingsOpen(true)}
+          aria-label="模型设置"
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all focus-ring ${
             collapsed ? 'justify-center' : ''
           }`}
         >
-          <Settings className="w-5 h-5" />
+          <Settings className="w-5 h-5" aria-hidden="true" />
           {!collapsed && <span>模型设置</span>}
         </button>
 
         <button
           onClick={toggleTheme}
+          aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-content-muted hover:bg-surface-hover hover:text-content transition-all focus-ring ${
             collapsed ? 'justify-center' : ''
           }`}
         >
-          {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          {theme === 'dark' ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
           {!collapsed && <span>{theme === 'dark' ? '浅色模式' : '深色模式'}</span>}
         </button>
 

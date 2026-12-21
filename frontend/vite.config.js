@@ -70,7 +70,7 @@ export default defineConfig({
         manualChunks: {
           'monaco-editor': ['@monaco-editor/react'],
           'vendor': ['react', 'react-dom', 'react-router-dom'],
-          'markdown': ['react-markdown', 'remark-gfm', 'react-syntax-highlighter'],
+          'markdown': ['react-markdown', 'remark-gfm'],
           'motion': ['framer-motion'],
           'icons': ['lucide-react'],
         },

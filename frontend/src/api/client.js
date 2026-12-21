@@ -242,7 +242,15 @@ export const chatApi = {
       })
 
       if (!res.ok) {
-        throw new Error(`Chat request failed: ${res.status}`)
+        // 提供 HTTP 状态码的友好错误信息
+        const statusMsgs = {
+          429: '请求过于频繁，请稍后再试',
+          500: '服务器内部错误',
+          502: '网关错误，服务暂时不可用',
+          503: '服务暂时不可用，请稍后再试',
+          504: '网关超时',
+        }
+        throw new Error(statusMsgs[res.status] || `Chat request failed: ${res.status}`)
       }
 
       const reader = res.body.getReader()

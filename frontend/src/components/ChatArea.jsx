@@ -9,6 +9,7 @@ import { useGenerationStore } from '../store/generationStore'
 import { chatApi, isValidHtml } from '../api/client'
 import { QUICK_COMMANDS, EXAMPLE_PROMPTS } from '../constants/templates'
 import { isDegradedPage } from '../utils/generation'
+import { buildErrorMessage, buildSuccessSummary } from '../utils/chatHelpers'
 import ModelSelector from './ModelSelector'
 import ShareButton from './ShareButton'
 import ReactMarkdown from 'react-markdown'
@@ -327,11 +328,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
 
         // 成功：source = llm 或 builtin 一律正常预览（builtin 仅多一条轻提示，绝不隐藏）
         const builtinNote = isBuiltin ? 'LLM 暂时不可用，已为你返回离线内置应用。' : ''
-        const summaryText = builtinNote
-          ? `${builtinNote}\n\n✅ 页面已生成，可在编辑区查看和修改，在预览区查看运行效果。`
-          : (finalText && !isValidHtml(finalText))
-            ? finalText + '\n\n✅ 代码已生成，可在编辑区和预览区查看。'
-            : `✅ 已根据「${prompt}」生成页面，可在右侧编辑区查看和修改，在预览区查看运行效果。`
+        const summaryText = buildSuccessSummary(isBuiltin, finalText, prompt, isValidHtml)
         useChatStore.getState().updateMessage(assistantMsgId, {
           content: summaryText,
           generatedCode: finalCode,
@@ -352,18 +349,8 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       onError: (errMsg, raw) => {
         // 失败：不静默本地兜底、不覆盖当前代码；给出友好可操作的错误提示
         const reason = (raw && raw.reason) || ''
-        const baseMsg = (errMsg && String(errMsg).trim()) || '生成服务暂时不可用'
-        const reasonTip = ({
-          llm_not_configured: '（服务端尚未配置模型服务）',
-          llm_empty_response: '（模型返回为空）',
-          llm_ssl_error: '（与模型网关的加密连接异常）',
-          llm_timeout: '（模型响应超时）',
-          llm_auth_error: '（模型服务鉴权失败）',
-          llm_http_error: '（模型服务返回异常）',
-          internal_error: '（服务端内部错误）',
-        })[reason] || ''
-        const detail = baseMsg + reasonTip
-        const msg = `生成失败：${detail}。别担心，你当前的代码已为你保留。可以点「重新生成」再试，或换个描述。`
+        const detail = (errMsg && String(errMsg).trim()) || '生成服务暂时不可用'
+        const msg = buildErrorMessage(errMsg, raw)
         useChatStore.getState().updateMessage(assistantMsgId, {
           content: msg, error: true, errorMessage: detail, retryPrompt: prompt,
         })
@@ -382,7 +369,17 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
     setStreaming(false); setStreamContent(''); setThinkContent('')
     useGenerationStore.getState().setStatus('idle', { partial: '' })
   }
-  const handleKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }
+  const handleKeyDown = (e) => {
+    // Enter 发送，Shift+Enter 换行；Cmd/Ctrl+Enter 也可发送
+    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault()
+      handleSend()
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      handleSend()
+    }
+  }
 
   const projectId = currentProjectId || currentProject?.id
 
@@ -396,8 +393,9 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
               onClick={onToggleCollapse}
               className="p-1.5 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors shrink-0"
               title="折叠对话栏"
+              aria-label="折叠对话栏"
             >
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
           <ModelSelector compact />
@@ -409,8 +407,10 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
               disabled={!projectId}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-content-muted hover:text-primary hover:bg-surface-hover transition-all disabled:opacity-30 disabled:cursor-not-allowed focus-ring"
               title="版本历史"
+              aria-label="查看版本历史"
+              aria-disabled={!projectId}
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">历史</span>
             </button>
           )}
@@ -419,7 +419,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
       </div>
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4 min-w-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-4 min-w-0" role="log" aria-label="对话消息" aria-live="polite">
         {messages.length === 0 && !isStreaming && (
           <WelcomeScreen onQuickCommand={handleSend} />
         )}
@@ -445,16 +445,17 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         <div className="relative flex items-end gap-2 bg-surface-hover rounded-xl border border-border focus-within:border-primary transition-colors">
           <textarea ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown}
             placeholder="描述你想要构建的应用... (Enter发送, Shift+Enter换行)" rows={1}
+            aria-label="输入你想构建的应用描述"
             className="flex-1 min-w-0 bg-transparent px-4 py-3 text-sm text-content placeholder:text-content-subtle resize-none focus:outline-none max-h-[200px]" disabled={isStreaming} />
           <div className="p-2 shrink-0">
             {isStreaming ? (
-              <button onClick={handleStop} className="w-9 h-9 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center justify-center transition-colors focus-ring">
-                <Square className="w-4 h-4" fill="currentColor" />
+              <button onClick={handleStop} className="w-9 h-9 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 flex items-center justify-center transition-colors focus-ring" aria-label="停止生成">
+                <Square className="w-4 h-4" aria-hidden="true" fill="currentColor" />
               </button>
             ) : (
               <button onClick={() => handleSend()} disabled={!input.trim()}
-                className="w-9 h-9 rounded-lg bg-gradient-to-r from-primary to-accent text-white flex items-center justify-center transition-all hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed focus-ring">
-                <Send className="w-4 h-4" />
+                className="w-9 h-9 rounded-lg bg-gradient-to-r from-primary to-accent text-white flex items-center justify-center transition-all hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed focus-ring" aria-label="发送消息">
+                <Send className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>

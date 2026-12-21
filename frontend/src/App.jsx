@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Code2, Eye, Columns2, Maximize2, PanelLeftOpen, MessageSquare, Menu, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import ChatArea from './components/ChatArea'
 import EditorPanel from './components/EditorPanel'
 import PreviewArea from './components/PreviewArea'
 import SplitPane from './components/SplitPane'
+import VersionHistory from './components/VersionHistory'
 import { useThemeStore } from './store/themeStore'
 import { useChatStore } from './store/chatStore'
 import { useEditorStore } from './store/editorStore'
@@ -18,12 +19,11 @@ import { generateFallbackCode } from './utils/fallbackCode'
 // 路由级懒加载：非首屏视图按需加载，减小首屏 JS 体积
 const ProjectPanel = lazy(() => import('./components/ProjectPanel'))
 const TemplateGallery = lazy(() => import('./components/TemplateGallery'))
-const VersionHistory = lazy(() => import('./components/VersionHistory'))
 
 // 懒加载 fallback：轻量内联加载指示器
 const LazyFallback = () => (
   <div className="flex items-center justify-center h-full">
-    <div className="text-sm text-content-subtle animate-pulse">加载中…</div>
+    <div className="loading-dots"><span></span><span></span><span></span></div>
   </div>
 )
 
@@ -167,8 +167,9 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
               onClick={() => setChatCollapsed(false)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:bg-surface-hover transition-all focus-ring"
               title="展开对话栏"
+              aria-label="展开对话栏"
             >
-              <PanelLeftOpen className="w-3.5 h-3.5" />
+              <PanelLeftOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>对话</span>
             </button>
           )}
@@ -176,6 +177,10 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
           <LayoutButton active={layoutMode === 'split'} onClick={() => { setLayoutMode('split'); setChatCollapsed(false) }} icon={Columns2} label="分屏" />
           <LayoutButton active={layoutMode === 'editor-preview'} onClick={() => setLayoutMode('editor-preview')} icon={Code2} label="编辑+预览" />
           <LayoutButton active={layoutMode === 'preview-only'} onClick={() => setLayoutMode('preview-only')} icon={Eye} label="预览" />
+          {/* sr-only 状态描述，供屏幕阅读器 */}
+          <span className="sr-only" role="status" aria-live="polite">
+            当前布局模式: {layoutMode}
+          </span>
         </div>
         <div className="flex items-center gap-3">
           {/* Model indicator */}
@@ -252,30 +257,39 @@ function NarrowStackLayout({ panels, hasChat, hasEditor, hasPreview, chatCollaps
   if (hasEditor) visiblePanels.push(panels[1])
   if (hasPreview) visiblePanels.push(panels[2])
 
+  // 防御性：确保 activeTab 不越界（面板动态增减时）
   const safeTab = Math.min(activeTab, tabs.length - 1)
+
+  // 面板数量变化时自动修正 tab 索引
+  useEffect(() => {
+    if (activeTab > tabs.length - 1) setActiveTab(0)
+  }, [tabs.length, activeTab])
 
   return (
     <div className="flex flex-col h-full">
       {/* Tab bar */}
-      <div className="flex items-center border-b border-border bg-surface shrink-0">
+      <div className="flex items-center border-b border-border bg-surface shrink-0" role="tablist">
         {tabs.map((tab, i) => {
           const Icon = tab.icon
           return (
             <button
               key={i}
               onClick={() => setActiveTab(i)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-colors ${
+              role="tab"
+              aria-selected={safeTab === i}
+              aria-label={tab.label}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors touch-manipulation ${
                 safeTab === i ? 'text-primary border-b-2 border-primary' : 'text-content-muted hover:text-content'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
               {tab.label}
             </button>
           )
         })}
       </div>
       {/* Active panel */}
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden" role="tabpanel">
         {visiblePanels[safeTab]}
       </div>
     </div>
@@ -285,9 +299,11 @@ function NarrowStackLayout({ panels, hasChat, hasEditor, hasPreview, chatCollaps
 function LayoutButton({ active, onClick, icon: Icon, label }) {
   return (
     <button onClick={onClick}
+      aria-label={label}
+      aria-pressed={active}
       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all focus-ring ${
         active ? 'bg-surface-active text-primary' : 'text-content-muted hover:bg-surface-hover hover:text-content'}`}>
-      <Icon className="w-3.5 h-3.5" />
+      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
       <span className="hidden sm:inline">{label}</span>
     </button>
   )
@@ -390,7 +406,9 @@ export default function App() {
     useChatStore.getState().clearMessages()
     useChatStore.getState().setCurrentProjectId(null)
     setCurrentProject(null)
-    resetWorkspace()
+    // 重置生成状态和编辑器（原 resetWorkspace 逻辑内联，修复作用域 bug）
+    useGenerationStore.getState().reset()
+    setFiles([{ name: 'index.html', language: 'html', content: '' }])
   }
 
   const handleUseTemplate = async (template) => {
@@ -432,7 +450,7 @@ export default function App() {
 
       {/* 移动端抽屉遮罩 */}
       {isMobile && !sidebarCollapsed && (
-        <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarCollapsed(true)} />
+        <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarCollapsed(true)} aria-hidden="true" />
       )}
 
       <main className="flex-1 min-w-0 overflow-hidden relative flex flex-col">
@@ -443,8 +461,9 @@ export default function App() {
               onClick={() => setSidebarCollapsed(false)}
               className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors"
               title="打开菜单"
+              aria-label="打开菜单"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-glow-sm">

@@ -52,6 +52,20 @@ export default function SplitPane({
     setIsDragging(true)
   }, [currentSizes, direction])
 
+  // 触摸事件支持：移动端拖拽分割线
+  const handleTouchStart = useCallback((e, dividerIndex) => {
+    if (e.touches.length !== 1) return
+    e.preventDefault()
+    e.stopPropagation()
+    const touch = e.touches[0]
+    draggingRef.current = {
+      index: dividerIndex,
+      startX: direction === 'horizontal' ? touch.clientX : touch.clientY,
+      startSizes: [...currentSizes],
+    }
+    setIsDragging(true)
+  }, [currentSizes, direction])
+
   useEffect(() => {
     if (!isDragging) return
 
@@ -88,6 +102,37 @@ export default function SplitPane({
       onResize?.(newSizes)
     }
 
+    const handleTouchMove = (e) => {
+      if (!draggingRef.current || !containerRef.current || e.touches.length !== 1) return
+      const touch = e.touches[0]
+      const { index, startX, startSizes } = draggingRef.current
+      const containerSize = direction === 'horizontal'
+        ? containerRef.current.offsetWidth
+        : containerRef.current.offsetHeight
+      const currentPos = direction === 'horizontal' ? touch.clientX : touch.clientY
+      const deltaPercent = ((currentPos - startX) / containerSize) * 100
+
+      const newSizes = [...startSizes]
+      const leftIdx = index
+      const rightIdx = index + 1
+
+      const minLeft = minSizes[leftIdx] || 5
+      const minRight = minSizes[rightIdx] || 5
+
+      const maxDeltaRight = startSizes[rightIdx] - minRight
+      const maxDeltaLeft = startSizes[leftIdx] - minLeft
+
+      let actualDelta = deltaPercent
+      if (actualDelta > maxDeltaRight) actualDelta = maxDeltaRight
+      if (actualDelta < -maxDeltaLeft) actualDelta = -maxDeltaLeft
+
+      newSizes[leftIdx] = startSizes[leftIdx] + actualDelta
+      newSizes[rightIdx] = startSizes[rightIdx] - actualDelta
+
+      setSizes(newSizes)
+      onResize?.(newSizes)
+    }
+
     const handleMouseUp = () => {
       draggingRef.current = null
       setIsDragging(false)
@@ -95,10 +140,14 @@ export default function SplitPane({
 
     document.addEventListener('mousemove', handleMouseMove)
     document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('touchmove', handleTouchMove, { passive: false })
+    document.addEventListener('touchend', handleMouseUp)
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('touchmove', handleTouchMove)
+      document.removeEventListener('touchend', handleMouseUp)
     }
   }, [isDragging, minSizes, onResize, direction])
 
@@ -134,12 +183,16 @@ export default function SplitPane({
             {showDividerAfter && (
               <div
                 onMouseDown={(e) => handleMouseDown(e, idx)}
+                onTouchStart={(e) => handleTouchStart(e, idx)}
                 onDoubleClick={() => {
                   // Double-click to toggle collapse of the left panel
                   if (collapsible[idx] && onCollapse) {
                     onCollapse(idx)
                   }
                 }}
+                role="separator"
+                aria-orientation={direction === 'horizontal' ? 'vertical' : 'horizontal'}
+                aria-label="拖动调整面板大小"
                 className={`shrink-0 group relative z-10 ${
                   direction === 'horizontal'
                     ? `w-1 cursor-col-resize hover:w-1.5 transition-all`

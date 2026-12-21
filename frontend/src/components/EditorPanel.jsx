@@ -114,8 +114,7 @@ export default function EditorPanel() {
   // 项目变化时加载文件树
   useEffect(() => {
     loadTree(projectId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId])
+  }, [projectId, loadTree])
 
   // 生成完成后自动刷新文件树并选中 index.html
   useEffect(() => {
@@ -123,8 +122,7 @@ export default function EditorPanel() {
       const pid = projectId || useChatStore.getState().currentProjectId
       loadTree(pid)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [genStatus])
+  }, [genStatus, projectId, loadTree])
 
   // ===== 窄屏：文件树抽屉 =====
   if (isNarrow) {

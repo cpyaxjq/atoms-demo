@@ -154,8 +154,9 @@ export default function PreviewArea({ onRequestGenerate }) {
     if (!previewContent) return
     const blob = new Blob([previewContent], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
-    window.open(url, '_blank')
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    window.open(url, '_blank', 'noopener,noreferrer')
+    // 延长 revoke 时间到 10s，避免新窗口尚未加载完就被回收
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
   }
 
   const handleRetry = () => { onRequestGenerate?.(genPrompt || '') }
@@ -197,7 +198,7 @@ export default function PreviewArea({ onRequestGenerate }) {
           className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
           <iframe ref={iframeRef} key={refreshKey}
             srcDoc={iframeContent}
-            title="Preview"
+            title="页面预览"
             className="w-full h-full border-0"
             sandbox="allow-scripts allow-forms allow-modals allow-popups"
             style={{ pointerEvents: 'auto' }} />
@@ -298,10 +299,12 @@ export default function PreviewArea({ onRequestGenerate }) {
             const Icon = d.icon
             return (
               <button key={d.id} onClick={() => setDevice(d.id)}
+                aria-label={`切换到${d.label}视图`}
+                aria-pressed={device === d.id}
                 className={`p-2 rounded-lg transition-all focus-ring ${
                   device === d.id ? 'bg-surface-active text-primary' : 'text-content-muted hover:bg-surface-hover hover:text-content'}`}
                 title={d.label}>
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
               </button>
             )
           })}
@@ -318,12 +321,12 @@ export default function PreviewArea({ onRequestGenerate }) {
               <AlertCircle className="w-3 h-3" />未完成
             </span>
           )}
-          <button onClick={handleRefresh} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="刷新预览">
-            <RefreshCw className="w-4 h-4" />
+          <button onClick={handleRefresh} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="刷新预览" aria-label="刷新预览">
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
           </button>
           {hasReal && (
-            <button onClick={handleOpenInNewTab} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="新窗口打开">
-              <ExternalLink className="w-4 h-4" />
+            <button onClick={handleOpenInNewTab} className="p-2 rounded-lg text-content-muted hover:bg-surface-hover hover:text-content transition-colors" title="新窗口打开" aria-label="在新窗口打开预览">
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>

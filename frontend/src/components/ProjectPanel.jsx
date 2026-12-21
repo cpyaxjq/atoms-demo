@@ -110,7 +110,10 @@ export default function ProjectPanel({ onOpenProject }) {
             <AnimatePresence>
               {filteredProjects.map((project) => (
                 <ProjectCard key={project.id} project={project} onOpen={handleOpen}
-                  onDelete={(id) => setShowDeleteConfirm(id)} />
+                  onDelete={(id) => setShowDeleteConfirm(id)}
+                  onShare={null}
+                  onHistory={null}
+                />
               ))}
             </AnimatePresence>
           </div>
