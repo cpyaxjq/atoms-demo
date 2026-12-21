@@ -445,23 +445,24 @@ export default function App() {
         )}
 
         <div className="flex-1 min-h-0 relative">
-          <AnimatePresence mode="wait">
-            {activeView === 'chat' && (
-              <motion.div key="chat" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-                <ChatView layoutMode={layoutMode} setLayoutMode={setLayoutMode} onNewChat={handleNewChat} />
-              </motion.div>
-            )}
-            {activeView === 'projects' && (
-              <motion.div key="projects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-                <ProjectPanel onOpenProject={handleOpenProject} />
-              </motion.div>
-            )}
-            {activeView === 'templates' && (
-              <motion.div key="templates" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="h-full">
-                <TemplateGallery onUseTemplate={handleUseTemplate} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {/* 不用 mode="wait":exit 动画被 layoutId 共享动画打断时会卡住,
+              两个视图同时离场 -> 内容区整块空白(偶现黑屏的根因)。
+              改为直接挂载新视图+淡入,离场视图立即卸载,绝不留空。 */}
+          {activeView === 'chat' && (
+            <motion.div key="chat" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="absolute inset-0">
+              <ChatView layoutMode={layoutMode} setLayoutMode={setLayoutMode} onNewChat={handleNewChat} />
+            </motion.div>
+          )}
+          {activeView === 'projects' && (
+            <motion.div key="projects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="absolute inset-0">
+              <ProjectPanel onOpenProject={handleOpenProject} />
+            </motion.div>
+          )}
+          {activeView === 'templates' && (
+            <motion.div key="templates" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="absolute inset-0">
+              <TemplateGallery onUseTemplate={handleUseTemplate} />
+            </motion.div>
+          )}
         </div>
       </main>
     </div>
