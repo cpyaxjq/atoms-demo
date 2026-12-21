@@ -35,8 +35,12 @@ class Settings(BaseSettings):
     # Extra models (comma-separated, e.g. "glm-5.3-flash,deepseek-flash")
     extra_models: str = ""
 
-    # CORS
+    # CORS — production should set specific origins, not "*"
     cors_origins: str = "*"
+
+    # Rate limiting (requests per minute per IP)
+    rate_limit_chat: int = 10  # /api/chat: 10 req/min
+    rate_limit_global: int = 60  # global: 60 req/min
 
     # App info
     app_name: str = "Atoms-Demo"

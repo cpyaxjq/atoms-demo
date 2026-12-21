@@ -12,6 +12,10 @@ def _utcnow():
 
 class Project(Base):
     __tablename__ = "projects"
+    __table_args__ = (
+        Index("idx_projects_status", "status"),
+        Index("idx_projects_updated_at", "updated_at"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     title = Column(String(255), nullable=False, default="Untitled Project")
@@ -69,6 +73,9 @@ class Project(Base):
 
 class ProjectRevision(Base):
     __tablename__ = "project_revisions"
+    __table_args__ = (
+        Index("idx_revisions_project_id", "project_id"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
@@ -97,6 +104,9 @@ class ProjectRevision(Base):
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
+    __table_args__ = (
+        Index("idx_messages_project_id", "project_id"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)

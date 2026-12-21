@@ -50,9 +50,23 @@ def _project_files_meta(project: Project) -> List[Dict]:
 
 
 @router.get("/projects", response_model=List[ProjectResponse])
-async def list_projects(db: AsyncSession = Depends(get_db)):
-    """Get all projects ordered by updated_at desc."""
-    result = await db.execute(select(Project).order_by(Project.updated_at.desc()))
+async def list_projects(
+    db: AsyncSession = Depends(get_db),
+    page: int = Query(1, ge=1, description="Page number (1-indexed)"),
+    page_size: int = Query(50, ge=1, le=200, description="Items per page"),
+):
+    """Get projects ordered by updated_at desc with pagination.
+
+    Defaults to page=1, page_size=50. Maximum page_size is 200 to prevent
+    excessive memory usage.
+    """
+    offset = (page - 1) * page_size
+    result = await db.execute(
+        select(Project)
+        .order_by(Project.updated_at.desc())
+        .offset(offset)
+        .limit(page_size)
+    )
     projects = result.scalars().all()
     return [ProjectResponse(**p.to_dict()) for p in projects]
 

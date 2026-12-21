@@ -77,12 +77,36 @@ class LLMService:
         self.max_tokens = getattr(settings, "llm_max_tokens", MAX_TOKENS)
         self.timeout = getattr(settings, "llm_timeout", HTTP_TIMEOUT)
         self.thinking_disabled = getattr(settings, "llm_thinking_disabled", True)
+        # Reusable httpx client with connection pooling — avoids creating a
+        # new TCP connection + TLS handshake for every LLM request.
+        self._client: Optional[httpx.AsyncClient] = None
         if self.enabled and not self.base_url.endswith("/v1"):
             logger.warning(
                 "LLM base URL '%s' does not end with '/v1'; final endpoint will be '%s/chat/completions'. "
                 "Verify LLM_API_BASE_URL includes the /v1 suffix.",
                 self.base_url, self.base_url,
             )
+
+    @property
+    async def client(self) -> httpx.AsyncClient:
+        """Lazily create and reuse a persistent httpx AsyncClient."""
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout,
+                verify=self.verify_ssl,
+                limits=httpx.Limits(
+                    max_connections=10,
+                    max_keepalive_connections=5,
+                    keepalive_expiry=30.0,
+                ),
+            )
+        return self._client
+
+    async def close(self):
+        """Close the persistent HTTP client (call on app shutdown)."""
+        if self._client and not self._client.is_closed:
+            await self._client.aclose()
+            self._client = None
 
     def _get_headers(self) -> dict:
         return {
@@ -178,27 +202,27 @@ class LLMService:
             url, payload["model"], self.max_tokens, self.timeout, self.thinking_disabled,
         )
 
-        async with httpx.AsyncClient(timeout=self.timeout, verify=self.verify_ssl) as client:
+        client = await self.client
+        try:
+            resp = await client.post(url, headers=self._get_headers(), json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            choices = data.get("choices") or []
+            if not choices:
+                raise RuntimeError("LLM 响应缺少 choices（网关返回空结果）")
+            message = choices[0].get("message") or {}
+            return message.get("content") or ""
+        except httpx.HTTPStatusError as e:
+            body = ""
             try:
-                resp = await client.post(url, headers=self._get_headers(), json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-                choices = data.get("choices") or []
-                if not choices:
-                    raise RuntimeError("LLM 响应缺少 choices（网关返回空结果）")
-                message = choices[0].get("message") or {}
-                return message.get("content") or ""
-            except httpx.HTTPStatusError as e:
-                body = ""
-                try:
-                    body = e.response.text[:500]
-                except Exception:
-                    pass
-                logger.error("LLM API HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
-                raise
-            except Exception as e:
-                logger.error("LLM API error: %s", e, exc_info=True)
-                raise
+                body = e.response.text[:500]
+            except Exception:
+                pass
+            logger.error("LLM API HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
+            raise
+        except Exception as e:
+            logger.error("LLM API error: %s", e, exc_info=True)
+            raise
 
     async def generate_stream(
         self,
@@ -228,67 +252,67 @@ class LLMService:
 
         chunk_count = 0
         total_chars = 0
-        async with httpx.AsyncClient(timeout=self.timeout, verify=self.verify_ssl) as client:
-            try:
-                async with client.stream(
-                    "POST", url, headers=self._get_headers(), json=payload
-                ) as resp:
-                    resp.raise_for_status()
-                    async for line in resp.aiter_lines():
-                        if not line:
-                            continue
-                        if line.startswith("data: "):
-                            data_str = line[6:]
-                            if data_str.strip() == "[DONE]":
-                                break
-                            try:
-                                data = json.loads(data_str)
-                                # Fatal bug fix: the gateway emits a final usage /
-                                # keep-alive chunk with "choices": [] (key present,
-                                # empty list). `data.get("choices", [{}])[0]` does NOT
-                                # apply the default when the key exists -> `[][0]`
-                                # raises IndexError, which previously aborted the whole
-                                # stream and fell back to a placeholder page, discarding
-                                # the already-streamed real content. Use `or []` and skip.
-                                choices = data.get("choices") or []
-                                if not choices:
-                                    continue
-                                delta = choices[0].get("delta") or {}
-                                content = delta.get("content") or ""
-                                reasoning = delta.get("reasoning_content") or ""
-                                if reasoning:
-                                    # Stream reasoning content as think events
-                                    yield ("think", reasoning)
-                                if content:
-                                    chunk_count += 1
-                                    total_chars += len(content)
-                                    yield ("content", content)
-                            except (json.JSONDecodeError, IndexError, KeyError, TypeError):
+        client = await self.client
+        try:
+            async with client.stream(
+                "POST", url, headers=self._get_headers(), json=payload
+            ) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line:
+                        continue
+                    if line.startswith("data: "):
+                        data_str = line[6:]
+                        if data_str.strip() == "[DONE]":
+                            break
+                        try:
+                            data = json.loads(data_str)
+                            # Fatal bug fix: the gateway emits a final usage /
+                            # keep-alive chunk with "choices": [] (key present,
+                            # empty list). `data.get("choices", [{}])[0]` does NOT
+                            # apply the default when the key exists -> `[][0]`
+                            # raises IndexError, which previously aborted the whole
+                            # stream and fell back to a placeholder page, discarding
+                            # the already-streamed real content. Use `or []` and skip.
+                            choices = data.get("choices") or []
+                            if not choices:
                                 continue
-                if chunk_count == 0:
-                    # Empty stream is a real failure — surface it instead of
-                    # silently falling back to a placeholder page.
-                    logger.error(
-                        "LLM stream returned no content chunks (model=%s). "
-                        "Possible causes: thinking mode not disabled, max_tokens too small, "
-                        "or gateway rejected the request silently.",
-                        payload["model"],
-                    )
-                    raise RuntimeError(
-                        "LLM 返回了空内容（0 个 chunk）。可能是模型 thinking 未关闭、max_tokens 过小或网关异常。"
-                    )
-                logger.info("LLM stream finished: chunks=%s chars=%s", chunk_count, total_chars)
-            except httpx.HTTPStatusError as e:
-                body = ""
-                try:
-                    body = e.response.text[:500]
-                except Exception:
-                    pass
-                logger.error("LLM streaming HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
-                raise
-            except Exception as e:
-                logger.error("LLM streaming error: %s", e, exc_info=True)
-                raise
+                            delta = choices[0].get("delta") or {}
+                            content = delta.get("content") or ""
+                            reasoning = delta.get("reasoning_content") or ""
+                            if reasoning:
+                                # Stream reasoning content as think events
+                                yield ("think", reasoning)
+                            if content:
+                                chunk_count += 1
+                                total_chars += len(content)
+                                yield ("content", content)
+                        except (json.JSONDecodeError, IndexError, KeyError, TypeError):
+                            continue
+            if chunk_count == 0:
+                # Empty stream is a real failure — surface it instead of
+                # silently falling back to a placeholder page.
+                logger.error(
+                    "LLM stream returned no content chunks (model=%s). "
+                    "Possible causes: thinking mode not disabled, max_tokens too small, "
+                    "or gateway rejected the request silently.",
+                    payload["model"],
+                )
+                raise RuntimeError(
+                    "LLM 返回了空内容（0 个 chunk）。可能是模型 thinking 未关闭、max_tokens 过小或网关异常。"
+                )
+            logger.info("LLM stream finished: chunks=%s chars=%s", chunk_count, total_chars)
+        except httpx.HTTPStatusError as e:
+            body = ""
+            try:
+                body = e.response.text[:500]
+            except Exception:
+                pass
+            logger.error("LLM streaming HTTP error: %s | status=%s | body=%s", e, getattr(e.response, "status_code", None), body)
+            raise
+        except Exception as e:
+            logger.error("LLM streaming error: %s", e, exc_info=True)
+            raise
 
 
 llm_service = LLMService()
