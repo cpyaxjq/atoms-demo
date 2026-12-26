@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识问答</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:20px;padding:48px;max-width:500px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}h1{font-size:2rem;margin-bottom:20px;color:#333}.desc{color:#888;font-size:1.1rem;margin-bottom:30px}.start-btn{padding:16px 48px;background:#667eea;color:#fff;border:none;border-radius:12px;font-size:1.2rem;cursor:pointer;transition:all .2s;font-weight:600}.start-btn:hover{transform:translateY(-2px);box-shadow:0 5px 20px rgba(102,126,234,.4)}.progress{width:100%;height:6px;background:#eee;border-radius:3px;margin-bottom:20px;overflow:hidden}.bar{height:100%;background:#667eea;border-radius:3px;transition:width .3s}.q-info{color:#888;margin-bottom:16px}.question{font-size:1.3rem;font-weight:600;margin-bottom:24px;color:#333}.options{display:flex;flex-direction:column;gap:12px}.opt{padding:16px;background:#f5f5f5;border:2px solid transparent;border-radius:12px;cursor:pointer;font-size:1rem;transition:all .2s;text-align:left}.opt:hover{border-color:#667eea}.opt.correct{background:#d4edda;border-color:#28a745}.opt.wrong{background:#f8d7da;border-color:#dc3545}.score{font-size:3rem;font-weight:700;color:#667eea;margin:20px 0}
+</style>
+</head>
+<body>
+<div class="app"><div id="startScreen"><h1>🧠 知识问答</h1><p class="desc">挑战你的知识储备！</p><button class="start-btn" onclick="startQuiz()">开始答题</button></div><div id="quizScreen" style="display:none"><div class="progress"><div class="bar" id="progressBar"></div></div><div class="q-info">第 <span id="qNum">1</span> / <span id="qTotal">5</span> 题</div><div class="question" id="question"></div><div class="options" id="options"></div></div><div id="resultScreen" style="display:none"><h1>🏆 答题完成</h1><div class="score" id="finalScore"></div><button class="start-btn" onclick="startQuiz()">再来一次</button></div></div>
+<script>
+const Q=[{q:"HTML中表示段落的标签是？",o:["<p>","<para>","<paragraph>","<text>"],a:0},{q:"CSS中设置文字颜色的属性是？",o:["text-color","font-color","color","text-style"],a:2},{q:"JavaScript中声明常量使用？",o:["var","let","const","final"],a:2},{q:"哪个不是HTTP方法？",o:["GET","POST","SEND","DELETE"],a:2},{q:"CSS Flexbox中水平居中用？",o:["align-items:center","justify-content:center","text-align:center","margin:auto"],a:1}];let qi=0,score=0;function startQuiz(){qi=0;score=0;document.getElementById("startScreen").style.display="none";document.getElementById("resultScreen").style.display="none";document.getElementById("quizScreen").style.display="block";document.getElementById("qTotal").textContent=Q.length;showQ()}function showQ(){const q=Q[qi];document.getElementById("qNum").textContent=qi+1;document.getElementById("progressBar").style.width=((qi)/Q.length*100)+"%";document.getElementById("question").textContent=q.q;const o=document.getElementById("options");o.innerHTML=q.o.map((opt,i)=>'<div class="opt" onclick="answer('+i+')">'+opt+'</div>').join("")}function answer(i){const q=Q[qi];const opts=document.querySelectorAll(".opt");opts.forEach(o=>o.style.pointerEvents="none");if(i===q.a){opts[i].classList.add("correct");score++}else{opts[i].classList.add("wrong");opts[q.a].classList.add("correct")}setTimeout(()=>{qi++;if(qi<Q.length)showQ();else{document.getElementById("quizScreen").style.display="none";document.getElementById("resultScreen").style.display="block";document.getElementById("finalScore").textContent=score+" / "+Q.length}},1000)}
+</script>
+</body>
+</html>

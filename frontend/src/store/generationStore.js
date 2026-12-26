@@ -20,6 +20,10 @@ export const useGenerationStore = create((set) => ({
   source: '',   // llm | builtin
   reason: '',   // error 场景的机器码
   partial: '',  // 生成中的增量 HTML（流式预览用）
+  // 验证状态：idle | verifying | passed | failed | skipped
+  verificationStatus: 'idle',
+  verificationResult: null, // { success, total_scenarios, passed, failed, duration_ms, scenarios }
+  verificationProgress: [], // [{ scenario, passed, message }]
   setStatus: (status, opts = {}) =>
     set((s) => ({
       status,
@@ -29,5 +33,17 @@ export const useGenerationStore = create((set) => ({
       reason: opts.reason !== undefined ? opts.reason : s.reason,
       partial: opts.partial !== undefined ? opts.partial : s.partial,
     })),
-  reset: () => set({ status: 'idle', message: '', source: '', reason: '', partial: '' }),
+  setVerification: (vStatus, result = null) =>
+    set((s) => ({
+      verificationStatus: vStatus,
+      verificationResult: result !== null ? result : s.verificationResult,
+    })),
+  addVerificationProgress: (item) =>
+    set((s) => ({
+      verificationProgress: [...s.verificationProgress, item],
+    })),
+  reset: () => set({
+    status: 'idle', message: '', source: '', reason: '', partial: '',
+    verificationStatus: 'idle', verificationResult: null, verificationProgress: [],
+  }),
 }))

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待办清单</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:#f0f2f5;min-height:100vh;display:flex;justify-content:center;padding:40px 20px}
+.app{width:100%;max-width:560px}h1{text-align:center;color:#1a73e8;margin-bottom:24px;font-size:2rem}
+.bar{display:flex;gap:12px;margin-bottom:24px}.bar input{flex:1;padding:14px 18px;border:2px solid #e0e0e0;border-radius:12px;font-size:1rem;outline:none;transition:border-color .3s}.bar input:focus{border-color:#1a73e8}.bar button{padding:14px 28px;background:#1a73e8;color:#fff;border:none;border-radius:12px;font-size:1rem;cursor:pointer;font-weight:600;transition:all .2s}.bar button:hover{background:#1557b0;transform:translateY(-2px)}
+.stats{display:flex;gap:12px;margin-bottom:16px}.stat{flex:1;background:#fff;border-radius:12px;padding:16px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}.stat .num{font-size:1.8rem;font-weight:700}.stat .lbl{color:#888;font-size:.85rem;margin-top:4px}
+ul{list-style:none}.item{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:all .3s}.item.done{opacity:.6}.item.done .text{text-decoration:line-through;color:#999}.check{width:24px;height:24px;border:2px solid #1a73e8;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}.item.done .check{background:#1a73e8;color:#fff}.text{flex:1;font-size:1rem;color:#333}.del{color:#ff5252;cursor:pointer;font-size:1.2rem;opacity:0;transition:opacity .2s}.item:hover .del{opacity:1}.empty{text-align:center;color:#bbb;padding:40px;font-size:1.1rem}
+.filter{display:flex;gap:8px;margin-bottom:16px}.filter button{padding:8px 20px;border:none;border-radius:8px;cursor:pointer;background:#fff;color:#666;font-size:.9rem;transition:all .2s}.filter button.active{background:#1a73e8;color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>📋 我的待办</h1>
+<div class="bar"><input type="text" id="inp" placeholder="添加新任务..." onkeypress="if(event.key==='Enter')add()"><button onclick="add()">添加</button></div>
+<div class="stats">
+<div class="stat"><div class="num" id="tc">0</div><div class="lbl">总计</div></div>
+<div class="stat"><div class="num" id="dc">0</div><div class="lbl">已完成</div></div>
+<div class="stat"><div class="num" id="lc">0</div><div class="lbl">待完成</div></div>
+</div>
+<div class="filter">
+<button class="active" onclick="sf('all',this)">全部</button><button onclick="sf('active',this)">未完成</button><button onclick="sf('done',this)">已完成</button>
+</div>
+<ul id="list"></ul>
+</div>
+<script>
+let todos=JSON.parse(localStorage.getItem("todos")||"[]"),f="all";
+const L=document.getElementById("list");const save=()=>localStorage.setItem("todos",JSON.stringify(todos));
+function add(){const i=document.getElementById("inp");if(!i.value.trim())return;todos.push({id:Date.now(),text:i.value.trim(),done:false});i.value="";save();render()}
+function toggle(id){todos=todos.map(t=>t.id===id?{...t,done:!t.done}:t);save();render()}
+function del(id){todos=todos.filter(t=>t.id!==id);save();render()}
+function sf(v,b){f=v;document.querySelectorAll(".filter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");render()}
+function render(){const fl=todos.filter(t=>f==="all"||(f==="done"&&t.done)||(f==="active"&&!t.done));L.innerHTML=fl.length?fl.map(t=>'<li class="item '+(t.done?'done':'')+'"><div class="check" onclick="toggle('+t.id+')">'+(t.done?'✓':'')+'</div><span class="text">'+t.text+'</span><span class="del" onclick="del('+t.id+')">✕</span></li>').join(""):'<div class="empty">暂无任务</div>';document.getElementById("tc").textContent=todos.length;document.getElementById("dc").textContent=todos.filter(t=>t.done).length;document.getElementById("lc").textContent=todos.filter(t=>!t.done).length}
+render()
+</script>
+</body>
+</html>

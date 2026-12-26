@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记事本</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:#f5f5f5;margin:0;height:100vh;overflow:hidden}.app{display:flex;height:100vh}.sidebar{width:280px;background:#2c3e50;color:#fff;padding:20px;overflow-y:auto;flex-shrink:0}.sidebar h2{margin-bottom:16px;font-size:1.3rem}.sidebar .new{width:100%;padding:10px;background:#3498db;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:1rem;margin-bottom:12px;transition:all .2s}.sidebar .new:hover{background:#2980b9}.sidebar ul{list-style:none;padding:0}.sidebar li{padding:12px;border-radius:8px;cursor:pointer;margin-bottom:6px;transition:all .2s;display:flex;justify-content:space-between;align-items:center}.sidebar li:hover{background:rgba(255,255,255,.1)}.sidebar li.active{background:#3498db}.sidebar li .del{color:#e74c3c;opacity:0;transition:opacity .2s}.sidebar li:hover .del{opacity:1}.main{flex:1;display:flex;flex-direction:column;padding:24px;background:#fff}.main input{border:none;font-size:1.5rem;font-weight:700;outline:none;margin-bottom:16px;padding:8px 0;border-bottom:2px solid #eee}.main textarea{flex:1;border:none;font-size:1rem;outline:none;resize:none;padding:8px;font-family:inherit;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app"><div class="sidebar"><h2>📝 笔记列表</h2><button class="new" onclick="newNote()">+ 新建</button><ul id="noteList"></ul></div><div class="main"><input type="text" id="title" placeholder="标题..." oninput="saveCurrent()"><textarea id="content" placeholder="开始输入..." oninput="saveCurrent()"></textarea></div></div>
+<script>
+let notes=JSON.parse(localStorage.getItem("notes")||"[]"),curId=null;const NL=document.getElementById("noteList"),TI=document.getElementById("title"),CO=document.getElementById("content");function save(){localStorage.setItem("notes",JSON.stringify(notes))}function newNote(){const n={id:Date.now(),title:"新笔记",content:""};notes.unshift(n);curId=n.id;TI.value=n.title;CO.value=n.content;save();render()}function selectNote(id){const n=notes.find(x=>x.id===id);if(!n)return;curId=id;TI.value=n.title;CO.value=n.content;render()}function saveCurrent(){if(curId===null)return;const n=notes.find(x=>x.id===curId);if(!n)return;n.title=TI.value;n.content=CO.value;save();render()}function delNote(id,e){e.stopPropagation();notes=notes.filter(x=>x.id!==id);if(curId===id)curId=null;save();render();if(notes.length>0)selectNote(notes[0].id)}function render(){NL.innerHTML=notes.length?notes.map(n=>'<li class="'+(n.id===curId?'active':'')+'" onclick="selectNote('+n.id+')"><span>'+(n.title||'无标题')+'</span><span class="del" onclick="delNote('+n.id+',event)">✕</span></li>').join(""):'<li style=color:#888>暂无笔记</li>'}if(notes.length===0)newNote();else selectNote(notes[0].id)
+</script>
+</body>
+</html>

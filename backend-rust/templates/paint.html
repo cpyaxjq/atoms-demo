@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:#f0f2f5;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}h1{color:#333;margin-bottom:16px}.tools{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;justify-content:center}.tools input[type=color]{width:50px;height:40px;border:none;border-radius:8px;cursor:pointer}.tools input[type=range]{width:120px}#sz{color:#666;font-size:.9rem}.tools button{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:.9rem;font-weight:600;transition:all .2s}.tools button:hover{opacity:.85}#clear{background:#ff5252;color:#fff}#save{background:#4caf50;color:#fff}canvas{background:#fff;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.1);cursor:crosshair}
+</style>
+</head>
+<body>
+<h1>🎨 画板</h1>
+<div class="tools"><input type="color" id="color" value="#667eea"><input type="range" id="size" min="1" max="30" value="4"><span id="sz">4</span>px<button id="clear" onclick="clearCanvas()">清空</button><button id="save" onclick="saveCanvas()">保存</button></div>
+<canvas id="c" width="600" height="400"></canvas>
+<script>
+const c=document.getElementById("c"),ctx=c.getContext("2d");let drawing=false,lx=0,ly=0;const sz=document.getElementById("size"),col=document.getElementById("color");sz.oninput=()=>document.getElementById("sz").textContent=sz.value;function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.addEventListener("mousedown",e=>{drawing=true;const p=pos(e);lx=p.x;ly=p.y});c.addEventListener("mousemove",e=>{if(!drawing)return;const p=pos(e);ctx.strokeStyle=col.value;ctx.lineWidth=sz.value;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(p.x,p.y);ctx.stroke();lx=p.x;ly=p.y});c.addEventListener("mouseup",()=>drawing=false);c.addEventListener("mouseleave",()=>drawing=false);function clearCanvas(){ctx.fillStyle="#fff";ctx.fillRect(0,0,600,400)}function saveCanvas(){const a=document.createElement("a");a.download="painting.png";a.href=c.toDataURL();a.click()}clearCanvas()
+</script>
+</body>
+</html>

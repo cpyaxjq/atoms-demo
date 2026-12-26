@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>颜色选择器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:#f0f2f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:20px;padding:40px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.1)}h1{text-align:center;margin-bottom:24px;color:#333}.picker-area{display:flex;gap:16px;align-items:center;margin-bottom:24px}.picker-area input[type=color]{width:80px;height:80px;border:none;border-radius:12px;cursor:pointer}.preview{flex:1;height:80px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1)}.info{margin-bottom:24px}.row{display:flex;align-items:center;gap:12px;margin-bottom:10px}.row label{width:50px;color:#888;font-weight:600}.row input{flex:1;padding:10px 14px;border:2px solid #e0e0e0;border-radius:8px;font-size:.95rem;outline:none;font-family:monospace}.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.palette div{height:40px;border-radius:8px;cursor:pointer;transition:transform .2s}.palette div:hover{transform:scale(1.1)}
+</style>
+</head>
+<body>
+<div class="app"><h1>🎨 颜色选择器</h1><div class="picker-area"><input type="color" id="picker" value="#667eea"><div class="preview" id="preview" style="background:#667eea"></div></div><div class="info"><div class="row"><label>HEX</label><input type="text" id="hex" value="#667eea" readonly></div><div class="row"><label>RGB</label><input type="text" id="rgb" readonly></div><div class="row"><label>HSL</label><input type="text" id="hsl" readonly></div></div><div class="palette" id="palette"></div></div>
+<script>
+const p=document.getElementById("picker"),pv=document.getElementById("preview"),hx=document.getElementById("hex"),rg=document.getElementById("rgb"),hs=document.getElementById("hsl"),pal=document.getElementById("palette");function hexToRgb(h){h=h.replace("#","");return{r:parseInt(h.substr(0,2),16),g:parseInt(h.substr(2,2),16),b:parseInt(h.substr(4,2),16)}}function rgbToHsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h,s,l=(mx+mn)/2;if(mx===mn){h=s=0}else{const d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;case b:h=(r-g)/d+4;break}h/=6}return{h:Math.round(h*360),s:Math.round(s*100),l:Math.round(l*100)}}function update(){const h=p.value;pv.style.background=h;hx.value=h;const c=hexToRgb(h);rg.value=c.r+", "+c.g+", "+c.b;const cl=rgbToHsl(c.r,c.g,c.b);hs.value=cl.h+"°, "+cl.s+"%, "+cl.l+"%"}p.oninput=update;const colors=["#ff6b6b","#feca57","#48dbfb","#1dd1a1","#5f27cd","#ff9ff3","#00d2d3","#54a0ff","#576574","#222f3e","#e74c3c","#3498db"];pal.innerHTML=colors.map(c=>'<div style="background:'+c+'" onclick="document.getElementById('picker').value=''+c+'';update()"></div>').join("");update()
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天气面板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:linear-gradient(135deg,#89f7fe,#66a6ff);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:rgba(255,255,255,.95);border-radius:24px;padding:36px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.15)}h1{text-align:center;margin-bottom:20px;color:#333}.search{display:flex;gap:10px;margin-bottom:24px}.search input{flex:1;padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;font-size:1rem;outline:none}.search input:focus{border-color:#66a6ff}.search button{padding:12px 24px;background:#66a6ff;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:600;transition:all .2s}.search button:hover{background:#5590ee}.weather-card{text-align:center;margin-bottom:24px}.city{font-size:1.5rem;color:#666;margin-bottom:8px}.temp{font-size:3.5rem;font-weight:700;color:#333}.desc{font-size:1.2rem;color:#888;margin-bottom:8px}.icon{font-size:3rem;margin-bottom:16px}.details{display:flex;justify-content:space-around}.detail{display:flex;flex-direction:column;gap:4px}.detail .lbl{color:#aaa;font-size:.85rem}.detail .val{font-size:1.1rem;font-weight:600;color:#555}.forecast{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.forecast .day{text-align:center;padding:12px 4px;background:#f5f7fa;border-radius:10px}.forecast .day .d{font-size:.8rem;color:#888}.forecast .day .i{font-size:1.5rem;margin:4px 0}.forecast .day .t{font-size:.9rem;font-weight:600;color:#555}.note{text-align:center;color:#bbb;font-size:.8rem;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="app"><h1>🌤️ 天气面板</h1><div class="search"><input type="text" id="city" placeholder="输入城市名..." value="北京"><button onclick="searchWeather()">搜索</button></div><div class="weather-card" id="card"><div class="city" id="cityName">北京</div><div class="temp" id="temp">--°C</div><div class="desc" id="desc">--</div><div class="icon" id="icon">🌍</div><div class="details"><div class="detail"><span class="lbl">湿度</span><span class="val" id="humidity">--%</span></div><div class="detail"><span class="lbl">风速</span><span class="val" id="wind">--km/h</span></div><div class="detail"><span class="lbl">体感</span><span class="val" id="feels">--°C</span></div></div></div><div class="forecast" id="forecast"></div><div class="note">注：此为模拟数据演示</div></div>
+<script>
+const icons=["☀️","🌥️","⛅","🌧️","⛈️","❄️"];const descs=["晴","多云","阴","小雨","雷雨","雪"];function genWeather(c){const t=Math.floor(Math.random()*30)+5;const h=Math.floor(Math.random()*40)+40;const w=Math.floor(Math.random()*20)+5;const idx=Math.floor(Math.random()*6);document.getElementById("cityName").textContent=c;document.getElementById("temp").textContent=t+"°C";document.getElementById("desc").textContent=descs[idx];document.getElementById("icon").textContent=icons[idx];document.getElementById("humidity").textContent=h+"%";document.getElementById("wind").textContent=w+"km/h";document.getElementById("feels").textContent=(t+Math.floor(Math.random()*4)-2)+"°C";let f="";for(let i=0;i<5;i++){const di=Math.floor(Math.random()*6);const ti=Math.floor(Math.random()*30)+5;const dn=["今天","明天","后天","周4","周5"][i];f+='<div class="day"><div class="d">'+dn+'</div><div class="i">'+icons[di]+'</div><div class="t">'+ti+'°</div></div>'}document.getElementById("forecast").innerHTML=f}function searchWeather(){const c=document.getElementById("city").value.trim()||"北京";genWeather(c)}genWeather("北京")
+</script>
+</body>
+</html>

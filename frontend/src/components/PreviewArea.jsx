@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX, RotateCcw, Lightbulb, AlertTriangle, Sparkles } from 'lucide-react'
+import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX, RotateCcw, Lightbulb, AlertTriangle, Sparkles, CheckCircle2, XCircle, FlaskConical } from 'lucide-react'
 import { useEditorStore } from '../store/editorStore'
 import { useGenerationStore } from '../store/generationStore'
 import { isValidHtml } from '../api/client'
@@ -69,6 +69,8 @@ export default function PreviewArea({ onRequestGenerate }) {
   const genPrompt = useGenerationStore((s) => s.prompt)
   const genSource = useGenerationStore((s) => s.source)
   const genPartial = useGenerationStore((s) => s.partial)
+  const verificationStatus = useGenerationStore((s) => s.verificationStatus)
+  const verificationResult = useGenerationStore((s) => s.verificationResult)
 
   // 流式预览节流:LLM 每 chunk 触发一次 setStatus,srcDoc 全量重载 iframe
   // 会造成数千次 document 重载 -> 渲染进程内存暴涨,生成后期白屏/黑屏。
@@ -314,6 +316,22 @@ export default function PreviewArea({ onRequestGenerate }) {
           {hasReal && (
             <span className="text-xs text-green-500 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />有效
+            </span>
+          )}
+          {/* 验证状态徽章 */}
+          {verificationStatus === 'verifying' && (
+            <span className="text-xs text-blue-500 flex items-center gap-1 animate-pulse">
+              <FlaskConical className="w-3 h-3" />验证中
+            </span>
+          )}
+          {verificationStatus === 'passed' && verificationResult && (
+            <span className="text-xs text-green-500 flex items-center gap-1" title={`通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项测试`}>
+              <CheckCircle2 className="w-3 h-3" />验证通过 {verificationResult.passed}/{verificationResult.total_scenarios}
+            </span>
+          )}
+          {verificationStatus === 'failed' && verificationResult && (
+            <span className="text-xs text-amber-500 flex items-center gap-1" title={`通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项测试`}>
+              <XCircle className="w-3 h-3" />验证 {verificationResult.passed}/{verificationResult.total_scenarios}
             </span>
           )}
           {(genStatus === 'error' || degradedDetected) && !hasReal && (

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:linear-gradient(135deg,#e74c3c,#c0392b);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:24px;padding:48px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2);max-width:400px;width:100%}h1{font-size:2rem;margin-bottom:20px;color:#333}.timer{font-size:4rem;font-weight:700;color:#e74c3c;margin-bottom:8px}.mode{color:#888;font-size:1.1rem;margin-bottom:24px}.controls{display:flex;gap:12px;justify-content:center;margin-bottom:30px}.controls button{padding:12px 36px;border:none;border-radius:12px;font-size:1rem;cursor:pointer;font-weight:600;transition:all .2s}#startBtn{background:#e74c3c;color:#fff}.controls button:nth-child(2){background:#f0f0f0;color:#666}.controls button:hover{transform:translateY(-2px)}.stats{display:flex;gap:20px;justify-content:center}.stat{display:flex;flex-direction:column;gap:4px}.stat .num{font-size:1.8rem;font-weight:700;color:#e74c3c}.stat .lbl{color:#888;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="app"><h1>🍅 番茄钟</h1><div class="timer" id="timer">25:00</div><div class="mode" id="mode">专注模式</div><div class="controls"><button id="startBtn" onclick="toggle()">开始</button><button onclick="reset()">重置</button></div><div class="stats"><div class="stat"><span class="num" id="sessions">0</span><span class="lbl">完成番茄</span></div><div class="stat"><span class="num" id="totalTime">0</span><span class="lbl">专注分钟</span></div></div></div>
+<script>
+let work=25,brk=5,time=work*60,running=false,mode="work",sessions=0,totalMin=0,interval;const T=document.getElementById("timer"),M=document.getElementById("mode"),B=document.getElementById("startBtn");function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}function toggle(){if(running){clearInterval(interval);running=false;B.textContent="开始"}else{running=true;B.textContent="暂停";interval=setInterval(()=>{time--;if(time<=0){if(mode==="work"){sessions++;totalMin+=work;document.getElementById("sessions").textContent=sessions;document.getElementById("totalTime").textContent=totalMin;mode="break";time=brk*60;M.textContent="休息模式"}else{mode="work";time=work*60;M.textContent="专注模式"}}T.textContent=fmt(time)},1000)}}function reset(){clearInterval(interval);running=false;mode="work";time=work*60;T.textContent=fmt(time);M.textContent="专注模式";B.textContent="开始"}
+</script>
+</body>
+</html>

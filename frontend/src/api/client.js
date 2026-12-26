@@ -225,10 +225,11 @@ export const chatApi = {
     const {
       onChunk, onCode, onThink, onText, onComplete, onError, signal,
       model, projectId, messages, currentCode,
+      onVerifying, onVerifyProgress, onVerificationResult,
     } = options
 
     try {
-      const body = { prompt, stream: true }
+      const body = { prompt, stream: true, verify: true }
       if (model) body.model = model
       if (projectId) body.project_id = projectId
       if (messages) body.messages = messages
@@ -361,6 +362,21 @@ export const chatApi = {
 
                 case 'project': {
                   projectInfo = parsed.project || parsed.data || parsed
+                  break
+                }
+
+                case 'verifying': {
+                  onVerifying?.(parsed)
+                  break
+                }
+
+                case 'verify_progress': {
+                  onVerifyProgress?.(parsed.scenario || parsed.name, parsed.passed, parsed.message, parsed)
+                  break
+                }
+
+                case 'verification_result': {
+                  onVerificationResult?.(parsed.verification || parsed.result || parsed, parsed)
                   break
                 }
 

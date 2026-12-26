@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字时钟</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);font-family:sans-serif;color:#fff}.clock{font-size:5rem;font-weight:300;letter-spacing:4px;text-shadow:0 0 30px rgba(102,126,234,.5)}.date{font-size:1.5rem;color:#a0a0c0;margin-top:16px}.greet{font-size:1.2rem;color:#667eea;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="clock" id="clock">00:00:00</div>
+<div class="date" id="date"></div>
+<div class="greet" id="greet"></div>
+<script>
+function upd(){const n=new Date();const h=String(n.getHours()).padStart(2,"0"),m=String(n.getMinutes()).padStart(2,"0"),s=String(n.getSeconds()).padStart(2,"0");document.getElementById("clock").textContent=h+":"+m+":"+s;const d=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];document.getElementById("date").textContent=n.getFullYear()+"年"+(n.getMonth()+1)+"月"+n.getDate()+"日 "+d[n.getDay()];const hr=n.getHours();let g;if(hr<6)g="夜深了，注意休息";else if(hr<12)g="早上好！";else if(hr<14)g="中午好！";else if(hr<18)g="下午好！";else if(hr<22)g="晚上好！";else g="夜深了";document.getElementById("greet").textContent=g}upd();setInterval(upd,1000)
+</script>
+</body>
+</html>

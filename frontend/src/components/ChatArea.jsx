@@ -86,7 +86,7 @@ function MessageBubble({ message, onRetry, onUseExample }) {
   )
 }
 
-function StreamingMessage({ content, thinkContent, genStatus }) {
+function StreamingMessage({ content, thinkContent, genStatus, verificationStatus }) {
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
     const t = setInterval(() => setElapsed((e) => e + 1), 1000)
@@ -96,18 +96,20 @@ function StreamingMessage({ content, thinkContent, genStatus }) {
   const codeLen = (content || '').length
   const thinkLen = (thinkContent || '').length
 
-  // 阶段：0 准备 / 1 思考 / 2 编写
+  // 阶段：0 准备 / 1 思考 / 2 编写 / 3 验证
   let phase = 0
-  if (genStatus === 'streaming' && codeLen > 0) phase = 2
+  if (verificationStatus === 'verifying' || verificationStatus === 'passed' || verificationStatus === 'failed') phase = 3
+  else if (genStatus === 'streaming' && codeLen > 0) phase = 2
   else if (genStatus === 'streaming' || thinkLen > 0) phase = 1
 
-  // 进度估算：准备 6% → 思考上限 34% → 编写按已生成字数增长，上限 96%
+  // 进度估算：准备 6% → 思考上限 34% → 编写上限 88% → 验证 100%
   let progress = 6
   if (phase === 1) progress = Math.min(34, 12 + thinkLen / 60)
-  if (phase === 2) progress = Math.min(96, 36 + codeLen / 260)
+  if (phase === 2) progress = Math.min(88, 36 + codeLen / 260)
+  if (phase === 3) progress = verificationStatus === 'passed' ? 100 : 94
 
-  const steps = ['准备', '思考', '编写']
-  const stageLabel = phase === 0 ? '正在连接模型…' : phase === 1 ? '模型思考中…' : '正在编写页面代码…'
+  const steps = ['准备', '思考', '编写', '验证']
+  const stageLabel = phase === 0 ? '正在连接模型…' : phase === 1 ? '模型思考中…' : phase === 2 ? '正在编写页面代码…' : '正在沙箱验证交互…'
   const mm = String(Math.floor(elapsed / 60)).padStart(2, '0')
   const ss = String(elapsed % 60).padStart(2, '0')
 
@@ -357,6 +359,18 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         useGenerationStore.getState().setStatus('error', { message: detail, prompt, reason, partial: '' })
         setStreaming(false); setStreamContent(''); setThinkContent('')
       },
+      onVerifying: () => {
+        useGenerationStore.getState().setVerification('verifying')
+      },
+      onVerifyProgress: (scenario, passed, message) => {
+        useGenerationStore.getState().addVerificationProgress({ scenario, passed, message })
+      },
+      onVerificationResult: (result) => {
+        useGenerationStore.getState().setVerification(
+          result.success ? 'passed' : 'failed',
+          result
+        )
+      },
       signal: abortControllerRef.current.signal,
     })
   }, [input, isStreaming, addMessage, setStreaming, setStreamContent, appendStreamContent, setFiles, createProject, setCurrentProject, onCodeGenerated, getSelectedModelId, currentProjectId, currentProject])
@@ -426,7 +440,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} onRetry={handleSend} onUseExample={handleSend} />
         ))}
-        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} genStatus={genStatus} />}
+        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} genStatus={genStatus} verificationStatus={useGenerationStore((s) => s.verificationStatus)} />}
         <div ref={messagesEndRef} />
       </div>
 

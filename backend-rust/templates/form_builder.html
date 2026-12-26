@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户反馈表单</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.app{background:#fff;border-radius:20px;padding:40px;max-width:500px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2)}h1{text-align:center;margin-bottom:30px;color:#333}.field{margin-bottom:20px}.field label{display:block;margin-bottom:6px;color:#555;font-weight:600;font-size:.9rem}.field input,.field select,.field textarea{width:100%;padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;font-size:1rem;outline:none;transition:border-color .3s;box-sizing:border-box}.field input:focus,.field select:focus,.field textarea:focus{border-color:#667eea}.rating{font-size:1.5rem;cursor:pointer}.rating span{transition:all .2s}.rating span:hover{transform:scale(1.2)}button[type=submit]{width:100%;padding:14px;background:#667eea;color:#fff;border:none;border-radius:10px;font-size:1.1rem;cursor:pointer;font-weight:600;transition:all .2s}button[type=submit]:hover{background:#5568d3;transform:translateY(-2px)}#result{text-align:center}#result h2{color:#28a745;margin-bottom:12px}#result button{padding:10px 30px;background:#667eea;color:#fff;border:none;border-radius:8px;cursor:pointer;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="app"><h1>📝 用户反馈表单</h1><form id="form" onsubmit="return submitForm(event)"><div class="field"><label>姓名 *</label><input type="text" id="name" required placeholder="请输入姓名"></div><div class="field"><label>邮箱 *</label><input type="email" id="email" required placeholder="请输入邮箱"></div><div class="field"><label>年龄</label><input type="number" id="age" min="1" max="120" placeholder="请输入年龄"></div><div class="field"><label>性别</label><select id="gender"><option value="">请选择</option><option value="male">男</option><option value="female">女</option><option value="other">其他</option></select></div><div class="field"><label>满意度 *</label><div class="rating" id="rating"><span onclick="setRate(1)">⭐</span><span onclick="setRate(2)">⭐</span><span onclick="setRate(3)">⭐</span><span onclick="setRate(4)">⭐</span><span onclick="setRate(5)">⭐</span></div></div><div class="field"><label>反馈内容 *</label><textarea id="feedback" required rows="4" placeholder="请输入您的反馈..."></textarea></div><div class="field"><label><input type="checkbox" id="agree" required> 我同意隐私政策</label></div><button type="submit">提交反馈</button></form><div id="result" style="display:none"><h2>✅ 提交成功</h2><p>感谢您的反馈！</p><button onclick="resetForm()">再次填写</button></div></div>
+<script>
+let rate=0;function setRate(n){rate=n;const s=document.getElementById("rating").children;for(let i=0;i<5;i++)s[i].style.opacity=i<n?"1":"0.3"}function submitForm(e){e.preventDefault();document.getElementById("form").style.display="none";document.getElementById("result").style.display="block";return false}function resetForm(){document.getElementById("form").reset();document.getElementById("form").style.display="block";document.getElementById("result").style.display="none";rate=0;setRate(0)}setRate(0)
+</script>
+</body>
+</html>

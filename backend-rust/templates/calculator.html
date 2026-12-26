@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>计算器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{display:flex;justify-content:center;align-items:center;min-height:100vh;background:linear-gradient(135deg,#667eea,#764ba2);font-family:sans-serif}
+.calc{background:#1a1a2e;border-radius:20px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5);width:340px}
+.display{background:#0f0f1e;color:#fff;border-radius:12px;padding:20px;text-align:right;font-size:2.5rem;margin-bottom:16px;min-height:80px;display:flex;flex-direction:column;justify-content:flex-end;word-break:break-all}
+.expr{font-size:1rem;color:#888;margin-bottom:4px;min-height:20px}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+button{border:none;border-radius:12px;padding:20px;font-size:1.3rem;cursor:pointer;transition:all .2s;font-weight:600}
+button:active{transform:scale(.95)}
+.n{background:#2a2a4e;color:#fff}.o{background:#ff9500;color:#fff}.f{background:#a5a5a5;color:#000}.e{background:#34c759;color:#fff}.c{background:#ff3b30;color:#fff}
+button:hover{opacity:.85}
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display"><div class="expr" id="expr"></div><div id="res">0</div></div>
+  <div class="btns">
+    <button class="c" onclick="clr()">AC</button><button class="f" onclick="sign()">±</button><button class="f" onclick="pct()">%</button><button class="o" onclick="setOp('/')">÷</button>
+    <button class="n" onclick="num('7')">7</button><button class="n" onclick="num('8')">8</button><button class="n" onclick="num('9')">9</button><button class="o" onclick="setOp('*')">×</button>
+    <button class="n" onclick="num('4')">4</button><button class="n" onclick="num('5')">5</button><button class="n" onclick="num('6')">6</button><button class="o" onclick="setOp('-')">−</button>
+    <button class="n" onclick="num('1')">1</button><button class="n" onclick="num('2')">2</button><button class="n" onclick="num('3')">3</button><button class="o" onclick="setOp('+')">+</button>
+    <button class="n" onclick="num('0')" style="grid-column:span 2">0</button><button class="n" onclick="dot()">.</button><button class="e" onclick="eq()">=</button>
+  </div>
+</div>
+<script>
+let cur="0",prev=null,oper=null,ex="";
+const R=document.getElementById("res"),E=document.getElementById("expr");
+const sym={"+":"+","-":"−","*":"×","/":"÷"};
+const upd=()=>{R.textContent=cur;E.textContent=ex};
+function num(n){cur=cur==="0"?n:cur+n;upd()}
+function dot(){if(!cur.includes("."))cur+=".";upd()}
+function setOp(o){if(oper&&prev!==null)eq();prev=parseFloat(cur);oper=o;ex=cur+" "+sym[o];cur="0";upd()}
+function eq(){if(!oper||prev===null)return;const n=parseFloat(cur);let r;switch(oper){case"+":r=prev+n;break;case"-":r=prev-n;break;case"*":r=prev*n;break;case"/":r=n===0?"Error":prev/n}ex=prev+" "+sym[oper]+" "+n+" =";cur=String(r);prev=null;oper=null;upd()}
+function clr(){cur="0";prev=null;oper=null;ex="";upd()}
+function sign(){cur=String(-parseFloat(cur));upd()}
+function pct(){cur=String(parseFloat(cur)/100);upd()}
+</script>
+</body>
+</html>
