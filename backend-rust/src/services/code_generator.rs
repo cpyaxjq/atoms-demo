@@ -203,7 +203,7 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         history: Option<&Vec<HistoryMsg>>,
         model: Option<&str>,
         verify: bool,
-        on_event: &mut dyn FnMut(GenEvent),
+        on_event: &mut (dyn FnMut(GenEvent) + Send),
     ) -> AppResult<()> {
         // --- Primary path: LLM streaming ---
         if self.config.llm_enabled() {
@@ -309,7 +309,7 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         history: Option<&Vec<HistoryMsg>>,
         model: Option<&str>,
         full_code: &mut String,
-        on_event: &mut dyn FnMut(GenEvent),
+        on_event: &mut (dyn FnMut(GenEvent) + Send),
     ) -> AppResult<()> {
         on_event(GenEvent::Text("正在调用大模型生成页面…".into()));
 

@@ -265,7 +265,7 @@ impl LlmService {
         current_code: Option<&str>,
         history: Option<&Vec<HistoryMsg>>,
         model: Option<&str>,
-        on_event: &mut dyn FnMut(StreamEvent),
+        on_event: &mut (dyn FnMut(StreamEvent) + Send),
     ) -> AppResult<()> {
         if !self.config.llm_enabled() {
             return Err(AppError::LlmNotConfigured);

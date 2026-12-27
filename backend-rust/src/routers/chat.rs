@@ -91,59 +91,20 @@ async fn chat_handler(
     let verify = req.verify || config.sandbox_enabled;
 
     if req.stream {
-        // SSE streaming response
-        let config_clone = config.clone();
-        let pool_clone = pool.clone();
-
-        let stream = async_stream::stream! {
-            let generator = CodeGenerator::new(&config_clone);
-            let mut verification_result: Option<VerificationResult> = None;
-            let mut full_code = String::new();
-            let mut source = "llm".to_string();
-            let mut degraded = false;
-            let mut had_error = false;
-
-            let result = generator.generate_stream(
-                &prompt,
-                current_code.as_deref(),
-                history.as_ref(),
-                model.as_deref(),
-                verify,
-                &mut |event| {
-                    // We can't yield from here, so we use a channel pattern.
-                    // Instead, we'll collect events and yield them.
-                },
-            ).await;
-
-            // Actually, let's use a different approach with a channel
-        };
-
-        // Use channel-based approach for SSE
+        // SSE streaming response via channel
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<String, Infallible>>(128);
 
-        let config_clone2 = config.clone();
-        let pool_clone2 = pool.clone();
+        let config_clone = config.clone();
+        let pool_clone = pool.clone();
         let prompt_clone = prompt.clone();
         let current_code_clone = current_code.clone();
         let history_clone = history.clone();
         let model_clone = model.clone();
 
         tokio::spawn(async move {
-            let generator = CodeGenerator::new(&config_clone2);
-            let mut verification_result: Option<VerificationResult> = None;
-            let mut full_code = String::new();
-            let mut source = "llm".to_string();
-            let mut degraded = false;
-            let mut had_error = false;
-            let mut error_msg = String::new();
-            let mut preserved_code = String::new();
-
-            let on_event = |event: GenEvent| {
-                // This closure can't capture tx directly, so we use a different approach
-            };
-
-            // Use a wrapper that sends events through the channel
+            let generator = CodeGenerator::new(&config_clone);
             let mut event_sender = EventSender { tx: tx.clone() };
+            let mut final_code = String::new();
 
             let result = generator
                 .generate_stream(
@@ -153,18 +114,41 @@ async fn chat_handler(
                     model_clone.as_deref(),
                     verify,
                     &mut |event| {
+                        if let GenEvent::Done(ref code, _, _, _) = event {
+                            final_code = code.clone();
+                        }
                         let _ = event_sender.send_event(event);
                     },
                 )
                 .await;
 
-            // Handle result and persist
             match result {
                 Ok(()) => {
-                    // The done event should have been sent already by the generator.
-                    // Now persist to database.
-                    // We need the final code - get it from the event stream.
-                    // Actually, the generator sends Done event which we handle in send_event.
+                    // Persist to database
+                    if !final_code.is_empty() {
+                        let html_content = CodeGenerator::wrap_preview(&final_code, "Preview");
+                        let files = file_splitter::split_html_to_files(&html_content);
+                        let files_json = crate::models::files_to_json(&files);
+
+                        let _ = sqlx::query(
+                            "UPDATE projects SET generated_code = ?, html_content = ?, files = ?, status = 'completed', updated_at = ? WHERE id = ?"
+                        )
+                        .bind(&final_code)
+                        .bind(&html_content)
+                        .bind(&files_json)
+                        .bind(crate::models::now_iso())
+                        .bind(project_id)
+                        .execute(&pool_clone)
+                        .await;
+
+                        let _ = sqlx::query(
+                            "INSERT INTO chat_messages (project_id, role, content) VALUES (?, 'assistant', ?)"
+                        )
+                        .bind(project_id)
+                        .bind(&final_code)
+                        .execute(&pool_clone)
+                        .await;
+                    }
                 }
                 Err(e) => {
                     let _ = tx.send(Ok(format!(
@@ -173,9 +157,6 @@ async fn chat_handler(
                     ))).await;
                 }
             }
-
-            // Send final project event
-            // (This is handled within the stream events)
         });
 
         // Convert receiver to SSE stream

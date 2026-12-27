@@ -3,6 +3,7 @@ use crate::error::{AppError, AppResult};
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::page::Page;
 use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotParams;
+use futures::StreamExt;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Semaphore;
