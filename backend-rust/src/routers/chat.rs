@@ -182,7 +182,7 @@ async fn chat_handler(
         let sse_stream = tokio_stream::wrappers::ReceiverStream::new(rx)
             .map(|msg| {
                 let data = msg.unwrap_or_else(|_| r#"{"type":"error","message":"stream closed"}"#.to_string());
-                Ok::<_, Infallible>(Event::data(data))
+                Ok::<_, Infallible>(Event::default().data(data))
             });
 
         Ok(Sse::new(sse_stream)

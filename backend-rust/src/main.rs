@@ -1,3 +1,5 @@
+use axum::extract::State;
+use axum::response::Json;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::{get, post};
 use axum::Router;
@@ -105,7 +107,7 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn build_router(state: AppState) -> Router<AppState> {
+fn build_router(state: AppState) -> Router<()> {
     let api_v1 = Router::new()
         .merge(routers::health::router())
         .merge(routers::chat::router())
@@ -154,7 +156,6 @@ async fn shutdown_signal() {
     #[cfg(unix)]
     let terminate = async {
         tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            .await
             .expect("failed to install signal handler")
             .recv()
             .await;

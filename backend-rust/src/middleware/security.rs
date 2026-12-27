@@ -1,9 +1,10 @@
 use axum::http::{HeaderValue, Response};
+use axum::body::Body;
 use axum::middleware::Next;
 use axum::extract::Request;
 
 /// Add security headers to all responses.
-pub async fn security_headers(req: Request, next: Next) -> Response {
+pub async fn security_headers(req: Request, next: Next) -> Response<Body> {
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
 

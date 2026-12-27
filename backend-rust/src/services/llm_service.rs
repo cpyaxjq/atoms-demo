@@ -289,7 +289,6 @@ impl LlmService {
             return Err(AppError::LlmHttp(status.as_u16(), body.chars().take(500).collect()));
         }
 
-        use reqwest::r#async::Body;
         use futures::StreamExt;
 
         let mut stream = resp.bytes_stream();

@@ -331,7 +331,7 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         on_event(GenEvent::Verifying);
 
         use crate::services::verification_runner::VerificationRunner;
-        let runner = VerificationRunner::new(&self.config);
+        let mut runner = VerificationRunner::new(&self.config);
 
         match runner.verify(html).await {
             Ok(result) => {

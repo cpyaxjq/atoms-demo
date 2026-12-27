@@ -2,6 +2,7 @@ use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::page::Page;
+use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotParams;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Semaphore;
@@ -16,7 +17,7 @@ pub struct Sandbox {
 impl Sandbox {
     pub fn new(page: Page) -> Self {
         Self {
-            id: Uuid::now_v4().to_string()[..8].to_string(),
+            id: Uuid::new_v4().to_string()[..8].to_string(),
             page,
         }
     }
@@ -123,7 +124,7 @@ impl Sandbox {
     pub async fn screenshot(&self) -> AppResult<String> {
         let bytes = self
             .page
-            .screenshot()
+            .screenshot(CaptureScreenshotParams::builder().build())
             .await
             .map_err(|e| AppError::Sandbox(format!("Screenshot failed: {}", e)))?;
         Ok(base64_encode(&bytes))
@@ -160,10 +161,11 @@ impl SandboxManager {
             cfg = cfg.arg("--headless=new");
         }
 
-        let (browser, mut handler) = cfg
+        let config = cfg
             .build()
-            .map_err(|e| AppError::Sandbox(format!("Browser config error: {}", e)))?
-            .launch()
+            .map_err(|e| AppError::Sandbox(format!("Browser config error: {}", e)))?;
+
+        let (browser, mut handler) = Browser::launch(config)
             .await
             .map_err(|e| AppError::Sandbox(format!("Browser launch failed: {}", e)))?;
 

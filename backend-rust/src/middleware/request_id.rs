@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 /// Add a unique request ID to each request for tracing.
 pub async fn request_id(mut req: Request, next: Next) -> Response {
-    let id = Uuid::now_v4().to_string()[..8].to_string();
+    let id = Uuid::new_v4().to_string()[..8].to_string();
 
     // Store in request extensions for handlers to access
     req.extensions_mut().insert(RequestId(id.clone()));
