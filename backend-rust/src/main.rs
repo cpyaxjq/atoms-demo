@@ -38,13 +38,14 @@ async fn main() -> anyhow::Result<()> {
     // Load config
     let config = Config::from_env();
 
-    // Initialize logging
+    // Initialize logging (use local timezone — server TZ is Asia/Shanghai +08:00)
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .json()
+        .with_timer(tracing_subscriber::fmt::time::LocalTime::rfc_3339())
         .init();
 
     tracing::info!(
