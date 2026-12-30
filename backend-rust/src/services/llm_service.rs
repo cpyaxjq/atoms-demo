@@ -93,20 +93,31 @@ pub enum StreamEvent {
 pub struct LlmService {
     config: Config,
     client: Client,
+    stream_client: Client,
 }
 
 static LLM_INSTANCE: OnceCell<LlmService> = OnceCell::const_new();
 
 impl LlmService {
     pub async fn init(config: &Config) -> anyhow::Result<()> {
+        // For non-stream requests: full timeout applies.
         let client = Client::builder()
             .timeout(config.llm_timeout)
+            .pool_max_idle_per_host(5)
+            .build()?;
+
+        // For streaming: do NOT apply a global timeout (it kills long streams
+        // mid-generation). Only limit connection establishment. The SSE stream
+        // itself can take as long as the model needs.
+        let stream_client = Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(30))
             .pool_max_idle_per_host(5)
             .build()?;
 
         let svc = LlmService {
             config: config.clone(),
             client,
+            stream_client,
         };
         LLM_INSTANCE
             .set(svc)
@@ -285,7 +296,7 @@ impl LlmService {
 
         tracing::info!("LLM request (stream): url={} model={}", url, payload["model"]);
 
-        let resp = self.client
+        let resp = self.stream_client
             .post(&url)
             .headers(self.headers())
             .json(&payload)
