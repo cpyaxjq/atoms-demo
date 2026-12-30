@@ -221,12 +221,16 @@ body{{margin:0;padding:0;font-family:sans-serif}}
                     }
                     let files = file_splitter::split_html_to_files(&final_code);
                     let meta = file_splitter::files_meta(&files);
-                    on_event(GenEvent::Done(final_code.clone(), "llm".into(), false, meta));
 
-                    // Verification step
+                    // Verification step FIRST, before Done, so the client
+                    // receives verifying/verify_progress/verification_result
+                    // events while the stream is still open. (If we emitted
+                    // Done first, some clients tear down the SSE reader right
+                    // away and never see the verification results.)
                     if verify && self.config.sandbox_enabled {
                         self.run_verification(&final_code, on_event).await;
                     }
+                    on_event(GenEvent::Done(final_code.clone(), "llm".into(), false, meta));
                     return Ok(());
                 }
                 Err(e) => {
@@ -251,11 +255,11 @@ body{{margin:0;padding:0;font-family:sans-serif}}
                         )));
                         let files = file_splitter::split_html_to_files(&builtin);
                         let meta = file_splitter::files_meta(&files);
-                        on_event(GenEvent::Done(builtin.clone(), "builtin".into(), true, meta));
 
                         if verify && self.config.sandbox_enabled {
                             self.run_verification(&builtin, on_event).await;
                         }
+                        on_event(GenEvent::Done(builtin.clone(), "builtin".into(), true, meta));
                         return Ok(());
                     }
 
@@ -288,11 +292,11 @@ body{{margin:0;padding:0;font-family:sans-serif}}
             ));
             let files = file_splitter::split_html_to_files(&builtin);
             let meta = file_splitter::files_meta(&files);
-            on_event(GenEvent::Done(builtin.clone(), "builtin".into(), true, meta));
 
             if verify && self.config.sandbox_enabled {
                 self.run_verification(&builtin, on_event).await;
             }
+            on_event(GenEvent::Done(builtin.clone(), "builtin".into(), true, meta));
             return Ok(());
         }
 
