@@ -208,7 +208,10 @@ export default function PreviewArea({ onRequestGenerate }) {
             srcDoc={iframeContent}
             title="页面预览"
             className="w-full h-full border-0"
-            sandbox="allow-scripts allow-forms allow-modals allow-popups"
+            // allow-same-origin: needed so canvas games can read/write their own
+            // canvas pixels (getImageData/toDataURL) and keyboard events fire
+            // reliably. srcDoc content is same-origin-local, no security risk.
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
             style={{ pointerEvents: 'auto' }} />
         </div>
       </div>

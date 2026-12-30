@@ -37,6 +37,13 @@ const SYSTEM_PROMPT: &str = r#"You are an expert web developer AI assistant. You
 - The design should be modern and polished
 - Code should be clean and well-structured
 - Add comments for complex logic sections
+
+## Game / Interactive App Rules (CRITICAL — otherwise the page looks broken):
+1. Canvas games MUST draw the initial frame immediately on page load (call draw() right after canvas setup, not only after the user presses a key). A blank canvas is reported as "display broken".
+2. Games should auto-start their render loop (requestAnimationFrame or setInterval) on load so the screen is alive the moment it appears — do NOT wait for the "start" button before drawing anything.
+3. Keyboard control must work out of the box: the game should be playable immediately after the page renders, arrow keys should move the character without needing an extra click.
+4. Always render the starting scene (snake + food + score) before the user does anything.
+5. If a start button exists, clicking it should restart/replay, not be the only way to begin.
 "#;
 
 const HISTORY_ASSISTANT_TRUNCATE: usize = 500;
