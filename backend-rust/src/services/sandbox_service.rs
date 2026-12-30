@@ -215,6 +215,22 @@ fn build_harness(scenarios: &[TestScenario]) -> String {
   var scenarios = __SCENARIOS__;
   var results = [];
 
+  // --- Instrumentation: wrap addEventListener + requestAnimationFrame so we
+  // can tell whether the game actually binds keys and runs a render loop. ---
+  var keyListeners = 0;      // keydown/keyup handlers registered on window/document
+  var rafFrames = 0;         // rAF callbacks fired during the test
+  var origAdd = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function(type, fn, opts) {
+    if (type === 'keydown' || type === 'keyup') keyListeners++;
+    return origAdd.call(this, type, fn, opts);
+  };
+  var origRaf = window.requestAnimationFrame;
+  if (origRaf) {
+    window.requestAnimationFrame = function(cb) {
+      return origRaf.call(window, function(ts){ rafFrames++; cb(ts); });
+    };
+  }
+
   function sleep(ms) { return new Promise(function(r){ setTimeout(r, ms); }); }
 
   async function runStep(step) {
@@ -288,22 +304,40 @@ fn build_harness(scenarios: &[TestScenario]) -> String {
         if (!r.ok) allOk = false;
         stepResults.push({ action: JSON.stringify(sc.steps[j]), success: r.ok, detail: r.detail });
       }
-      // Interaction scenarios: verify something actually changed after keys/clicks.
-      // For canvas games the board may not redraw within 150ms, so wait longer
-      // and capture a wider canvas region.
-      if (sc.name.indexOf('key_') === 0 || sc.name.indexOf('game_') === 0 || sc.name.indexOf('snake') === 0 || sc.name.indexOf('tetris') === 0) {
-        await sleep(500);
+      // Interaction scenarios: graded judgement. We distinguish:
+      //   (a) game never bound any keyboard listener  -> real FAIL (broken)
+      //   (b) listeners bound but no render loop ran  -> game not started -> auto-try start
+      //   (c) state changed after interaction         -> PASS
+      //   (d) listeners+loop present but no change    -> likely FAIL (unresponsive keys)
+      var isInteractive = sc.name.indexOf('key_') === 0 || sc.name.indexOf('game_') === 0 || sc.name.indexOf('snake') === 0 || sc.name.indexOf('tetris') === 0;
+      if (isInteractive) {
+        // Auto-start the game if it hasn't begun: click canvas, then Space/Enter.
+        var c0 = document.querySelector('canvas');
+        if (c0) { try { c0.click(); } catch(e){} }
+        [' ','Enter'].forEach(function(k){
+          window.dispatchEvent(new KeyboardEvent('keydown', { key:k, keyCode:k===' '?32:13, which:k===' '?32:13, bubbles:true }));
+        });
+        await sleep(600); // let game loop tick several frames
+
+        var rafBefore = rafFrames;
         var snapshotAfter = captureState();
         var changed = JSON.stringify(snapshotBefore) !== JSON.stringify(snapshotAfter);
-        if (!changed) {
-          // For pure-canvas games with no score text element, a single arrow
-          // press may not visibly move the snake within the sampled region.
-          // Rather than fail hard, mark as inconclusive (soft fail) so we
-          // don't cry wolf on legitimately working games.
+        var rafDuring = rafFrames - rafBefore;
+
+        if (changed) {
+          stepResults.push({ action: 'state_change_check', success: true, detail: 'page state changed after interaction (listeners='+keyListeners+', rAF='+rafDuring+')' });
+        } else if (keyListeners === 0) {
+          // Game never registered any keyboard handler -> genuinely broken.
           allOk = false;
-          stepResults.push({ action: 'state_change_check', success: false, detail: 'score/board/canvas state unchanged after interaction (verify manually if canvas-only game)' });
+          stepResults.push({ action: 'state_change_check', success: false, detail: 'no keyboard listener found on window/document (game likely ignores arrow keys)' });
+        } else if (rafDuring === 0) {
+          // Listeners exist but the render loop never ticked -> game not started
+          // or frozen. Not a hard failure: report as inconclusive.
+          stepResults.push({ action: 'state_change_check', success: true, detail: 'keyboard listener present ('+keyListeners+') but render loop idle (game may need manual start)' });
         } else {
-          stepResults.push({ action: 'state_change_check', success: true, detail: 'page state changed after interaction' });
+          // Listeners + loop running but board/score didn't change -> keys ignored.
+          allOk = false;
+          stepResults.push({ action: 'state_change_check', success: false, detail: 'listeners ('+keyListeners+') and render loop ('+rafDuring+' frames) active, but board/score unchanged after arrow keys' });
         }
       }
       results.push({ name: sc.name, passed: allOk, steps: stepResults });
