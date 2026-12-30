@@ -10,7 +10,9 @@ use crate::services::code_generator::CodeGenerator;
 use crate::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", post(preview_handler))
+    // NOTE: path must be "/preview" (not "/") because multiple routers merged
+    // into /api each define "/" -> axum panics on overlapping POST /.
+    Router::new().route("/preview", post(preview_handler))
 }
 
 async fn preview_handler(

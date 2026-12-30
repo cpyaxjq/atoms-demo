@@ -122,11 +122,56 @@ impl ProjectFile {
     }
 }
 
+/// Sanitize a file path before it is stored in / read from the DB.
+/// Rejects absolute paths, `..` traversal segments, NUL / control chars,
+/// and any path that tries to escape the project's virtual file tree.
+/// Returns None if the path is unsafe.
+pub fn sanitize_path(p: &str) -> Option<String> {
+    let p = p.trim();
+    if p.is_empty() {
+        return None;
+    }
+    // Reject NUL bytes and control characters
+    if p.chars().any(|c| (c.is_control() && c != '/')) {
+        return None;
+    }
+    // Reject absolute paths
+    if p.starts_with('/') || p.starts_with('\\') || p.starts_with("~") {
+        return None;
+    }
+    // Normalize separators to '/' and reject any `..` segment
+    let normalized = p.replace('\\', "/");
+    for seg in normalized.split('/') {
+        if seg == ".." || seg.starts_with(':') {
+            return None;
+        }
+    }
+    // Collapse leading './'
+    let cleaned = normalized
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .collect::<Vec<_>>()
+        .join("/");
+    if cleaned.is_empty() || cleaned.len() > 255 {
+        return None;
+    }
+    Some(cleaned)
+}
+
 pub fn parse_files(json_str: &str) -> Vec<ProjectFile> {
     if json_str.is_empty() || json_str == "[]" {
         return vec![];
     }
-    serde_json::from_str(json_str).unwrap_or_default()
+    match serde_json::from_str::<Vec<ProjectFile>>(json_str) {
+        Ok(files) => files
+            .into_iter()
+            .filter(|f| sanitize_path(&f.path).is_some())
+            .collect(),
+        Err(e) => {
+            tracing::warn!("parse_files: invalid files json: {}", e);
+            vec![]
+        }
+    }
 }
 
 pub fn files_meta(files: &[ProjectFile]) -> Vec<ProjectFileMeta> {

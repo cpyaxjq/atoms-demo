@@ -205,6 +205,9 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         verify: bool,
         on_event: &mut (dyn FnMut(GenEvent) + Send),
     ) -> AppResult<()> {
+        // NOTE: on_event MUST be `+ Send` because we are awaited inside a
+        // tokio::spawn'ed task (see routers/chat.rs). A non-Send
+        // `&mut dyn FnMut` would make the whole future !Send and fail to spawn.
         // --- Primary path: LLM streaming ---
         if self.config.llm_enabled() {
             let mut full_code = String::new();
@@ -311,6 +314,7 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         full_code: &mut String,
         on_event: &mut (dyn FnMut(GenEvent) + Send),
     ) -> AppResult<()> {
+        // on_event is `+ Send` here so the future stays Send across await points.
         on_event(GenEvent::Text("正在调用大模型生成页面…".into()));
 
         LlmService::get()
@@ -327,7 +331,7 @@ body{{margin:0;padding:0;font-family:sans-serif}}
         Ok(())
     }
 
-    async fn run_verification(&self, html: &str, on_event: &mut dyn FnMut(GenEvent)) {
+    async fn run_verification(&self, html: &str, on_event: &mut (dyn FnMut(GenEvent) + Send)) {
         on_event(GenEvent::Verifying);
 
         use crate::services::verification_runner::VerificationRunner;

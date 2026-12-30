@@ -28,6 +28,19 @@ async fn update_setting(
     State(state): State<AppState>,
     Json(req): Json<SettingUpdate>,
 ) -> AppResult<Json<serde_json::Value>> {
+    // Whitelist of keys the UI is allowed to change. The LLM connection
+    // (base_url / key / model) is initialized once at process start into a
+    // static OnceCell — changing it at runtime requires a process restart,
+    // so we reject those keys here instead of silently writing to a DB
+    // table nothing reads ("改了像没改").
+    const ALLOWED: &[&str] = &["ui_theme", "ui_language"];
+    if !ALLOWED.contains(&req.key.as_str()) {
+        return Err(crate::error::AppError::BadRequest(format!(
+            "Setting '{}' is not changeable at runtime. LLM/gateway settings are configured via .env and require a service restart.",
+            req.key
+        )));
+    }
+
     // Upsert setting
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"

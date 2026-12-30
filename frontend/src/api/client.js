@@ -267,6 +267,9 @@ export const chatApi = {
         if (done) break
 
         buffer += decoder.decode(value, { stream: true })
+        // SSE spec uses CRLF line endings; normalize before splitting so a
+        // trailing '\r' doesn't break JSON.parse and misroute code/text.
+        buffer = buffer.replace(/\r\n/g, '\n')
         const lines = buffer.split('\n')
         buffer = lines.pop() || ''
 

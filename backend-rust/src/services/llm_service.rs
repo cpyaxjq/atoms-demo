@@ -267,6 +267,8 @@ impl LlmService {
         model: Option<&str>,
         on_event: &mut (dyn FnMut(StreamEvent) + Send),
     ) -> AppResult<()> {
+        // on_event is `+ Send` so the surrounding future (called from a
+        // tokio::spawn'ed task in routers/chat.rs) stays Send.
         if !self.config.llm_enabled() {
             return Err(AppError::LlmNotConfigured);
         }

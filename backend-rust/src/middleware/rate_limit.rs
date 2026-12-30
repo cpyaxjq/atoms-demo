@@ -1,12 +1,11 @@
-use axum::extract::{ConnectInfo, Request};
+use axum::extract::{Request, State};
+use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
 use std::collections::HashMap;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
-use tower_http::services::fs::ServeDir;
 
 #[derive(Clone)]
 pub struct RateLimitConfig {
@@ -56,21 +55,49 @@ impl RateLimiter {
 }
 
 /// Extract client IP from request.
+///
+/// We trust X-Forwarded-For / X-Real-IP ONLY because nginx is the only
+/// reverse proxy in front of this service and overwrites/sets these headers
+/// (see deploy/nginx-atoms.conf). Without the proxy, a malicious client could
+/// spoof these headers to bypass the limiter.
 pub fn get_client_ip(req: &Request) -> String {
-    // Try X-Forwarded-For first (behind proxy)
-    if let Some(forwarded) = req.headers().get("x-forwarded-for") {
-        if let Ok(s) = forwarded.to_str() {
-            if let Some(first) = s.split(',').next() {
-                return first.trim().to_string();
+    if let Some(real_ip) = req.headers().get("x-real-ip") {
+        if let Ok(s) = real_ip.to_str() {
+            let s = s.trim();
+            if !s.is_empty() {
+                return s.to_string();
             }
         }
     }
-    // Try X-Real-IP
-    if let Some(real_ip) = req.headers().get("x-real-ip") {
-        if let Ok(s) = real_ip.to_str() {
-            return s.to_string();
+    if let Some(forwarded) = req.headers().get("x-forwarded-for") {
+        if let Ok(s) = forwarded.to_str() {
+            if let Some(first) = s.split(',').next() {
+                let first = first.trim();
+                if !first.is_empty() {
+                    return first.to_string();
+                }
+            }
         }
     }
-    // Fallback
     "unknown".to_string()
+}
+
+/// Axum middleware that enforces rate limits per client IP.
+///
+/// Mounted on the whole /api router. /api/chat gets the stricter chat_limit;
+/// every other API path gets global_limit.
+pub async fn rate_limit_middleware(
+    State(limiter): State<Arc<RateLimiter>>,
+    req: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let ip = get_client_ip(&req);
+    let path = req.uri().path().to_string();
+    let is_chat = path.starts_with("/api/chat");
+
+    if !limiter.check(&ip, is_chat).await {
+        tracing::warn!(ip = %ip, path = %path, "rate limit exceeded");
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    Ok(next.run(req).await)
 }

@@ -428,6 +428,13 @@ export default function App() {
   const handleOpenProject = (project) => {
     setActiveView('chat')
     setLayoutMode('split')
+    // Switching projects mid-stream must abort the in-flight SSE and reset
+    // generation state, otherwise the old stream keeps writing messages /
+    // overwriting code into the newly opened project (state bleed).
+    useChatStore.getState().abortStream?.()
+    useGenerationStore.getState().reset()
+    useChatStore.getState().setStreaming?.(false)
+    useChatStore.getState().setStreamContent?.('')
     // Load project into chat store for session recovery
     useChatStore.getState().loadFromProject(project)
     // Load code into editor

@@ -7,7 +7,7 @@ use serde_json::json;
 use sqlx::SqlitePool;
 
 use crate::error::{AppError, AppResult};
-use crate::models::{self, now_iso, parse_files, files_meta, VerificationResult};
+use crate::models::{self, now_iso, parse_files, files_meta, sanitize_path, VerificationResult};
 use crate::schemas::{ProjectCreate, ProjectUpdate, ProjectResponse, RevisionResponse, RevisionListResponse, MessageResponse, MessageListResponse, FileContentResponse};
 use crate::AppState;
 
@@ -210,9 +210,13 @@ async fn get_file_content(
         .await?
         .ok_or_else(|| AppError::NotFound(format!("Project {} not found", id)))?;
 
+    // Reject traversal / absolute / control-char paths before lookup
+    let safe_path = sanitize_path(&q.path)
+        .ok_or_else(|| AppError::BadRequest(format!("Invalid file path: {}", q.path)))?;
+
     let files = parse_files(&p.files);
-    let file = files.iter().find(|f| f.path == q.path)
-        .ok_or_else(|| AppError::NotFound(format!("File {} not found", q.path)))?;
+    let file = files.iter().find(|f| f.path == safe_path)
+        .ok_or_else(|| AppError::NotFound(format!("File {} not found", safe_path)))?;
 
     Ok(Json(FileContentResponse {
         path: file.path.clone(),

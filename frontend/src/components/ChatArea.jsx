@@ -235,6 +235,10 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
   const { createProject, setCurrentProject, currentProject } = useProjectStore()
   const { getSelectedModelId } = useModelStore()
   const genStatus = useGenerationStore((s) => s.status)
+  // Unconditional hook — must NOT be called inside a conditional JSX
+  // (that would change hook count when streaming toggles and crash React
+  // with "Rendered fewer hooks than expected").
+  const verificationStatus = useGenerationStore((s) => s.verificationStatus)
   const [thinkContent, setThinkContent] = useState('')
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, streamContent])
@@ -269,6 +273,8 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
     let codeContent = ''
     let textContent = ''
     abortControllerRef.current = new AbortController()
+    // Register globally so project switching / App-level resets can abort it
+    useChatStore.getState().setAbortController(abortControllerRef.current)
 
     // Get selected model and project context
     const model = getSelectedModelId()
@@ -440,7 +446,7 @@ const ChatArea = forwardRef(function ChatArea({ onCodeGenerated, onSwitchToPrevi
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} onRetry={handleSend} onUseExample={handleSend} />
         ))}
-        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} genStatus={genStatus} verificationStatus={useGenerationStore((s) => s.verificationStatus)} />}
+        {isStreaming && <StreamingMessage content={streamContent} thinkContent={thinkContent} genStatus={genStatus} verificationStatus={verificationStatus} />}
         <div ref={messagesEndRef} />
       </div>
 

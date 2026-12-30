@@ -27,6 +27,7 @@ pub struct AppState {
     pub config: Config,
     pub pool: SqlitePool,
     pub start_time: Instant,
+    pub rate_limiter: std::sync::Arc<crate::middleware::rate_limit::RateLimiter>,
 }
 
 #[tokio::main]
@@ -65,33 +66,63 @@ async fn main() -> anyhow::Result<()> {
     // Initialize LLM service
     LlmService::init(&config).await?;
 
+    // Rate limiter
+    let rate_limiter = std::sync::Arc::new(
+        crate::middleware::rate_limit::RateLimiter::new(
+            crate::middleware::rate_limit::RateLimitConfig {
+                chat_limit: config.rate_limit_chat,
+                global_limit: config.rate_limit_global,
+            },
+        ),
+    );
+
     // Build app state
     let state = AppState {
         config: config.clone(),
         pool: pool.clone(),
         start_time: Instant::now(),
+        rate_limiter,
     };
 
-    // CORS
+    // CORS. We do NOT allow credentials (the app uses no cookies; only
+    // Authorization headers to the LLM gateway, not from the browser).
+    // This lets us keep "*" or explicit origins without the
+    // credentials+wildcard combination browsers reject.
     let cors = if config.cors_origins == "*" {
-        CorsLayer::very_permissive()
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_methods(Any)
+            .allow_headers(Any)
     } else {
         let origins: Vec<_> = config
             .cors_origins
             .split(',')
-            .filter_map(|s| s.trim().parse().ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| s.parse().ok())
             .collect();
-        CorsLayer::new()
-            .allow_origin(origins)
-            .allow_credentials(true)
-            .allow_methods(Any)
-            .allow_headers(Any)
+        if origins.is_empty() {
+            tracing::warn!("CORS_ORIGINS set but no valid origin parsed; falling back to permissive");
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers(Any)
+        } else {
+            CorsLayer::new()
+                .allow_origin(origins)
+                .allow_methods(Any)
+                .allow_headers(Any)
+        }
     };
 
     // Build router
     let app = build_router(state.clone())
         .layer(cors)
         .layer(TraceLayer::new_for_http())
+        .layer(from_fn_with_state(
+            state.rate_limiter.clone(),
+            middleware::rate_limit::rate_limit_middleware,
+        ))
         .layer(from_fn(middleware::request_id::request_id))
         .layer(from_fn(middleware::security::security_headers));
 

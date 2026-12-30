@@ -6,6 +6,19 @@ export const useChatStore = create((set, get) => ({
   isStreaming: false,
   streamContent: '',
   currentProjectId: null,
+  // Mutable ref holder for the in-flight AbortController. ChatArea registers
+  // the controller it creates here; App / project switching can then abort
+  // the stream from anywhere (no React context plumbing).
+  abortController: null,
+  setAbortController: (ctrl) => set({ abortController: ctrl }),
+  abortStream: () => {
+    const ctrl = get().abortController
+    if (ctrl) {
+      try { ctrl.abort() } catch { /* already stopped */ }
+      set({ abortController: null })
+    }
+    set({ isStreaming: false, streamContent: '' })
+  },
 
   addMessage: (message) => {
     const msg = {

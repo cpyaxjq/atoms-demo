@@ -10,7 +10,9 @@ use crate::services::template_service::TemplateService;
 use crate::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", get(list_templates))
+    // NOTE: "/templates" (not "/") to avoid overlapping GET / conflicts with
+    // the projects router that also defines GET / under /api.
+    Router::new().route("/templates", get(list_templates))
 }
 
 async fn list_templates(State(state): State<AppState>) -> AppResult<Json<TemplateListResponse>> {

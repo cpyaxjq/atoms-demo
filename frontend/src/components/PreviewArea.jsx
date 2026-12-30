@@ -164,11 +164,6 @@ export default function PreviewArea({ onRequestGenerate }) {
   const handleRetry = () => { onRequestGenerate?.(genPrompt || '') }
   const handleUseExample = (prompt) => { onRequestGenerate?.(prompt) }
 
-  // Auto-refresh when files change
-  useEffect(() => {
-    setRefreshKey((k) => k + 1)
-  }, [files])
-
   // Determine iframe content
   const iframeContent = useMemo(() => {
     if (hasReal) return previewContent
@@ -178,6 +173,17 @@ export default function PreviewArea({ onRequestGenerate }) {
     }
     return ''
   }, [hasReal, previewContent, isSkeleton, degradedDetected])
+
+  // Auto-refresh when the *content* changes (debounced 500ms).
+  // Previously this depended on the `files` array reference, which is recreated
+  // on every keystroke in the editor -> the iframe rebuilt on EVERY keystroke,
+  // losing scroll position and JS state. Now we watch the actual HTML string
+  // and only refresh after the user pauses typing.
+  useEffect(() => {
+    if (!iframeContent) return
+    const t = setTimeout(() => setRefreshKey((k) => k + 1), 500)
+    return () => clearTimeout(t)
+  }, [iframeContent])
 
   // ===== 渲染分支 =====
   let body

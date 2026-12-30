@@ -1,0 +1,20 @@
+[Unit]
+Description=Atoms-Demo Rust Backend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/atoms-demo/backend-rust
+EnvironmentFile=/opt/atoms-demo/backend-rust/.env
+ExecStart=/opt/atoms-demo/backend-rust/target/release/atoms-demo
+Restart=on-failure
+RestartSec=3
+StandardOutput=append:/var/log/atoms-demo.log
+StandardError=append:/var/log/atoms-demo.log
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
