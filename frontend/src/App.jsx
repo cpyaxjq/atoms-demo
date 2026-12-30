@@ -197,8 +197,11 @@ function ChatView({ layoutMode, setLayoutMode, onNewChat }) {
 
       {/* Content area */}
       <div className="flex-1 overflow-hidden relative">
-        {isNarrow && layoutMode === 'split' ? (
-          /* Narrow screen: stack panels vertically with tabs */
+        {isNarrow && panels.length > 1 ? (
+          /* Narrow screen: ALWAYS stack panels with tabs, regardless of the
+             selected layout mode. Previously only 'split' used the stacked
+             layout, so editor-preview / preview-only on a 375px screen still
+             rendered a draggable SplitPane that was barely usable. */
           <NarrowStackLayout
             panels={panels}
             hasChat={hasChat}
@@ -412,17 +415,24 @@ export default function App() {
   }
 
   const handleUseTemplate = async (template) => {
-    // Generate code from template prompt
-    const code = generateFallbackCode(template.prompt)
-    setFiles([{ name: 'index.html', language: 'html', content: code }])
-    // Add a chat message
-    useChatStore.getState().addMessage({ role: 'user', content: template.prompt })
-    useChatStore.getState().addMessage({ role: 'assistant', content: `已为你加载「${template.name}」模板！\n\n代码已生成，切换到分屏视图查看效果。`, generatedCode: code, generatedFiles: [{ name: 'index.html', language: 'html', content: code }] })
-    // Create project
-    const project = await createProject({ name: template.name, prompt: template.prompt, generatedCode: code, files: [{ name: 'index.html', language: 'html', content: code }], description: template.description })
-    setCurrentProject(project)
+    // Real generation: route the template prompt through the same SSE flow
+    // as a normal chat message, instead of generating a fake local page.
+    // This produces a genuine LLM-built app, persists a version, and shows
+    // streaming progress / preview like any other generation.
     setActiveView('chat')
     setLayoutMode('split')
+    // NOTE: do NOT pre-add the user message here — ChatArea.handleSend adds
+    // it itself, otherwise the prompt would appear twice.
+    // Ensure ChatArea is mounted before calling its imperative send (it may be
+    // unmounted in preview-only layouts). Small delay + retry for safety.
+    setTimeout(() => {
+      if (chatRef.current?.send) {
+        chatRef.current.send(template.prompt)
+      } else {
+        // Fallback: ChatArea not mounted yet — retry once after a tick.
+        setTimeout(() => chatRef.current?.send?.(template.prompt), 150)
+      }
+    }, 80)
   }
 
   const handleOpenProject = (project) => {

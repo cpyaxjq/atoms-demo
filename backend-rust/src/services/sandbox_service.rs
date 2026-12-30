@@ -143,6 +143,7 @@ pub struct SandboxManager {
     semaphore: Arc<Semaphore>,
     timeout: Duration,
     headless: bool,
+    chrome_path: String,
 }
 
 impl SandboxManager {
@@ -152,17 +153,30 @@ impl SandboxManager {
             semaphore: Arc::new(Semaphore::new(config.sandbox_max_concurrent)),
             timeout: config.sandbox_timeout,
             headless: config.sandbox_headless,
+            chrome_path: config.sandbox_chrome_path.clone(),
         }
     }
 
     /// Initialize the browser instance.
     pub async fn init(&mut self) -> AppResult<()> {
-        let mut cfg = BrowserConfig::builder().arg("--no-sandbox");
+        let mut builder = BrowserConfig::builder().arg("--no-sandbox");
         if self.headless {
-            cfg = cfg.arg("--headless=new");
+            builder = builder.arg("--headless=new");
+        }
+        // Rocky Linux installs the chromium binary as "chromium-browser" not
+        // "chromium", so chromiumoxide's auto-detect (which looks for
+        // "chromium") would miss it. chromiumoxide honors the CHROME env var
+        // as the explicit binary path — set it once here before launch.
+        if !self.chrome_path.is_empty() {
+            tracing::info!("Sandbox using chrome binary: {}", self.chrome_path);
+            // SAFETY: this runs single-threaded during startup before any
+            // parallel browser launch; chromiumoxide reads CHROME at launch.
+            unsafe {
+                std::env::set_var("CHROME", &self.chrome_path);
+            }
         }
 
-        let config = cfg
+        let config = builder
             .build()
             .map_err(|e| AppError::Sandbox(format!("Browser config error: {}", e)))?;
 

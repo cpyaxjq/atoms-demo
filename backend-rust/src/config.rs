@@ -21,6 +21,10 @@ pub struct Config {
     pub sandbox_timeout: Duration,
     pub sandbox_headless: bool,
     pub sandbox_max_concurrent: usize,
+    // Explicit path to the chrome/chromium binary. Empty = let chromiumoxide
+    // auto-detect (it looks for "chromium"). On Rocky Linux the package
+    // installs as "chromium-browser", so set SANDBOX_CHROME_PATH=/usr/bin/chromium-browser.
+    pub sandbox_chrome_path: String,
     pub app_name: String,
     pub app_version: String,
 }
@@ -35,7 +39,10 @@ impl Config {
             llm_api_key: env_or("LLM_API_KEY", ""),
             llm_model: env_or("LLM_MODEL", ""),
             llm_verify_ssl: env_or("LLM_VERIFY_SSL", "true").parse().unwrap_or(true),
-            llm_max_tokens: env_or("LLM_MAX_TOKENS", "32768").parse().unwrap_or(32768),
+            // 16384 is enough for a full single-file HTML app and keeps
+            // generation latency reasonable (32768 made glm-5.4 non-streaming
+            // requests take >150s). Tune via LLM_MAX_TOKENS if needed.
+            llm_max_tokens: env_or("LLM_MAX_TOKENS", "16384").parse().unwrap_or(16384),
             llm_timeout: Duration::from_secs(
                 env_or("LLM_TIMEOUT", "300").parse().unwrap_or(300),
             ),
@@ -62,6 +69,7 @@ impl Config {
             sandbox_max_concurrent: env_or("SANDBOX_MAX_CONCURRENT", "3")
                 .parse()
                 .unwrap_or(3),
+            sandbox_chrome_path: env_or("SANDBOX_CHROME_PATH", ""),
             app_name: env_or("APP_NAME", "Atoms-Demo"),
             app_version: env_or("APP_VERSION", "3.0.0"),
         }

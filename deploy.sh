@@ -27,14 +27,18 @@ LLM_API_BASE_URL=https://vista.techstar.com.cn:30096/v1
 LLM_API_KEY=sk-D9m24RqVLp3Pyr5AMlmRt1Fjz0Slshv5pxxScgznJiaTQF4y
 LLM_MODEL=glm-5.4
 LLM_VERIFY_SSL=true
-LLM_MAX_TOKENS=32768
+LLM_MAX_TOKENS=16384
 LLM_TIMEOUT=300
 LLM_THINKING_DISABLED=true
 EXTRA_MODELS=glm-5.3-flash,deepseek-flash
 CORS_ORIGINS=http://$SERVER_IP
 RATE_LIMIT_CHAT=10
 RATE_LIMIT_GLOBAL=60
+# Sandbox disabled by default: chromiumoxide 0.7 is incompatible with the
+# CDP protocol of modern Chromium (159+), so headless verification would
+# fail to deserialize WS messages. Code path is ready for a future upgrade.
 SANDBOX_ENABLED=false
+SANDBOX_CHROME_PATH=/usr/bin/chromium-browser
 APP_NAME=Atoms-Demo
 APP_VERSION=3.0.0
 EOF
