@@ -63,7 +63,11 @@ pub struct HistoryMessage {
 #[derive(Debug, Deserialize)]
 pub struct ChatRequest {
     pub prompt: String,
+    // Accept both number and string project_id (frontend may pass URL query
+    // string which is always text). Deserialize into i64 from either form.
+    #[serde(deserialize_with = "deserialize_opt_i64", default)]
     pub project_id: Option<i64>,
+    #[serde(deserialize_with = "deserialize_opt_i64", default)]
     pub template_id: Option<i64>,
     #[serde(default = "default_true")]
     pub stream: bool,
@@ -73,6 +77,32 @@ pub struct ChatRequest {
     pub model: Option<String>,
     #[serde(default)]
     pub verify: bool,
+}
+
+/// Deserialize an Option<i64> from either a JSON number or a JSON string.
+/// This prevents 422 when the frontend sends a URL-derived string id.
+fn deserialize_opt_i64<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum IntOrStr {
+        Num(i64),
+        Str(String),
+    }
+    match Option::<IntOrStr>::deserialize(deserializer)? {
+        None => Ok(None),
+        Some(IntOrStr::Num(n)) => Ok(Some(n)),
+        Some(IntOrStr::Str(s)) => {
+            if s.trim().is_empty() {
+                Ok(None)
+            } else {
+                s.trim().parse::<i64>().map(Some).map_err(serde::de::Error::custom)
+            }
+        }
+    }
 }
 
 fn default_true() -> bool {
