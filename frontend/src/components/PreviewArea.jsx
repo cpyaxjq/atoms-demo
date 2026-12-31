@@ -247,7 +247,12 @@ export default function PreviewArea({ onRequestGenerate }) {
             // canvas pixels (getImageData/toDataURL) and keyboard events fire
             // reliably. srcDoc content is same-origin-local, no security risk.
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
-            style={{ pointerEvents: 'auto' }} />
+            style={{ pointerEvents: 'auto' }}
+            onLoad={() => {
+              // Critical: sandbox iframes do NOT receive keyboard focus by default.
+              // Without this, arrow keys do nothing even though the game listener exists.
+              try { iframeRef.current?.contentWindow?.focus() } catch(e) {}
+            }} />
         </div>
       </div>
     )
@@ -319,7 +324,8 @@ export default function PreviewArea({ onRequestGenerate }) {
         className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
         <iframe ref={iframeRef} key={refreshKey} srcDoc={iframeContent} title="Preview"
           className="w-full h-full border-0"
-          sandbox="allow-scripts allow-forms allow-modals allow-popups" />
+          sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+          onLoad={() => { try { iframeRef.current?.contentWindow?.focus() } catch(e) {} }} />
       </div>
     )
   } else {
