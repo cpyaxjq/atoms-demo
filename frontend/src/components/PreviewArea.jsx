@@ -98,6 +98,30 @@ export default function PreviewArea({ onRequestGenerate }) {
   }, [genPartial, genStatus])
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current) }, [])
 
+  // Auto-start harness injected into both streaming and final preview
+  const autoStartScript = `<script>
+(function(){
+  function tryStart(){
+    try {
+      if (typeof start === 'function') start();
+      else if (typeof startGame === 'function') startGame();
+      else if (typeof init === 'function') init();
+      else if (typeof newGame === 'function') newGame();
+    } catch(e){}
+  }
+  function pressInitialKey(){
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp', keyCode:38, bubbles:true}));
+    } catch(e){}
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(function(){ tryStart(); setTimeout(pressInitialKey, 100); }, 100);
+  } else {
+    window.addEventListener('load', function(){ tryStart(); setTimeout(pressInitialKey, 100); });
+  }
+})();
+</script>`;
+
   // 流式预览 HTML:使用节流后的 partial;超 60KB 截断并补全结尾标签,
   // 避免大文档反复全量重建 iframe document 导致渲染进程内存暴涨。
   const partialHtml = useMemo(() => {
@@ -107,6 +131,10 @@ export default function PreviewArea({ onRequestGenerate }) {
       const head = html.slice(0, 60000)
       const closeIdx = head.lastIndexOf('</body>')
       html = closeIdx > 0 ? head.slice(0, closeIdx) + '</body></html>' : head + '…</body></html>'
+    }
+    // inject auto-start for streaming preview too
+    if (html.includes('</body>')) {
+      html = html.replace('</body>', `${autoStartScript}\n</body>`);
     }
     return html
   }, [throttledPartial])
@@ -134,6 +162,13 @@ export default function PreviewArea({ onRequestGenerate }) {
     if (jsFiles.length > 0 && content.includes('</body>')) {
       const jsTags = jsFiles.map((f) => `<script>\n${f.content}\n</script>`).join('\n')
       content = content.replace('</body>', `${jsTags}\n</body>`)
+    }
+
+    // Inject auto-start harness so games draw immediately on preview
+    if (content.includes('</body>')) {
+      content = content.replace('</body>', `${autoStartScript}\n</body>`);
+    } else {
+      content += autoStartScript;
     }
 
     return content
@@ -234,7 +269,7 @@ export default function PreviewArea({ onRequestGenerate }) {
             className="bg-white rounded-lg overflow-hidden shadow-lg transition-all duration-300">
             <iframe key={refreshKey} srcDoc={partialHtml} title="Live Preview"
               className="w-full h-full border-0"
-              sandbox="allow-scripts allow-forms allow-modals allow-popups" />
+              sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" />
           </div>
         </div>
       )
