@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX, RotateCcw, Lightbulb, AlertTriangle, Sparkles, CheckCircle2, XCircle, FlaskConical } from 'lucide-react'
+import { RefreshCw, Monitor, Tablet, Smartphone, ExternalLink, Eye, AlertCircle, FileX, RotateCcw, Lightbulb, AlertTriangle, Sparkles, CheckCircle2, XCircle, FlaskConical, ChevronDown } from 'lucide-react'
 import { useEditorStore } from '../store/editorStore'
 import { useGenerationStore } from '../store/generationStore'
 import { isValidHtml } from '../api/client'
@@ -62,6 +62,7 @@ function ExampleChips({ onUseExample }) {
 export default function PreviewArea({ onRequestGenerate }) {
   const [device, setDevice] = useState('desktop')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [showSandboxDetail, setShowSandboxDetail] = useState(false)
   const iframeRef = useRef(null)
   const { files, getAllFiles } = useEditorStore()
   const genStatus = useGenerationStore((s) => s.status)
@@ -254,6 +255,49 @@ export default function PreviewArea({ onRequestGenerate }) {
               try { iframeRef.current?.contentWindow?.focus() } catch(e) {}
             }} />
         </div>
+
+        {/* 沙箱验证详情面板：展开后展示后端 headless chromium 实际运行的每一步证据 */}
+        {showSandboxDetail && verificationResult && (
+          <div className="mt-2 w-full max-w-md bg-surface-hover rounded-lg p-3 text-xs">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5 font-medium text-content">
+                <FlaskConical className="w-3.5 h-3.5 text-primary" />
+                后端沙箱验证详情
+              </div>
+              <span className="text-content-muted">
+                {verificationResult.duration_ms ? `${verificationResult.duration_ms}ms` : ''}
+              </span>
+            </div>
+            <div className="text-content-muted mb-2 leading-relaxed">
+              后端在独立临时目录用 headless Chromium 渲染此应用，自动模拟按键/点击/输入，
+              对比交互前后的 DOM/canvas 状态，验证完成后回收沙箱。
+            </div>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {(verificationResult.scenarios || []).map((sc, i) => (
+                <div key={i} className="border-l-2 pl-2"
+                  style={{ borderColor: sc.passed ? '#22c55e' : '#f59e0b' }}>
+                  <div className="flex items-center gap-1.5 font-medium">
+                    {sc.passed
+                      ? <CheckCircle2 className="w-3 h-3 text-green-500" />
+                      : <XCircle className="w-3 h-3 text-amber-500" />}
+                    {sc.name}
+                    {sc.duration_ms ? <span className="text-content-muted">{sc.duration_ms}ms</span> : null}
+                  </div>
+                  {(sc.steps || []).map((step, j) => (
+                    <div key={j} className="text-content-muted mt-0.5 flex items-start gap-1">
+                      <span className={step.success ? 'text-green-500' : 'text-amber-500'}>
+                        {step.success ? '✓' : '✗'}
+                      </span>
+                      <span>
+                        {step.action}{step.detail ? `: ${step.detail}` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     )
   } else if (genStatus === 'connecting') {
@@ -368,27 +412,28 @@ export default function PreviewArea({ onRequestGenerate }) {
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />有效
             </span>
           )}
-          {/* 后端沙箱验证状态徽章（醒目展示，让用户知道后端真的在沙箱里跑过代码） */}
+          {/* 后端沙箱验证状态徽章（可点击展开详情，证明后端真的在沙箱里跑过代码） */}
           {verificationStatus === 'verifying' && (
             <span className="text-xs text-blue-600 bg-blue-50 dark:bg-blue-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 animate-pulse font-medium">
               <FlaskConical className="w-3 h-3" />后端沙箱验证中…
             </span>
           )}
-          {verificationStatus === 'passed' && verificationResult && (
-            <span
-              className="text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 font-medium cursor-default"
-              title={`后端沙箱（headless chromium）已实际运行此应用并执行交互测试：\n通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项场景\n耗时 ${verificationResult.duration_ms || '?'}ms\n\n点击场景查看详情`}
+          {(verificationStatus === 'passed' || verificationStatus === 'failed') && verificationResult && (
+            <button
+              onClick={() => setShowSandboxDetail((v) => !v)}
+              className={`text-xs rounded-full px-2 py-0.5 flex items-center gap-1 font-medium transition-colors ${
+                verificationStatus === 'passed'
+                  ? 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-500/10 hover:bg-green-100 dark:hover:bg-green-500/20'
+                  : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20'
+              }`}
+              title="点击查看沙箱验证详情"
             >
-              <CheckCircle2 className="w-3 h-3" />沙箱验证通过 {verificationResult.passed}/{verificationResult.total_scenarios}
-            </span>
-          )}
-          {verificationStatus === 'failed' && verificationResult && (
-            <span
-              className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 font-medium cursor-default"
-              title={`后端沙箱已运行此应用，${verificationResult.passed}/${verificationResult.total_scenarios} 项场景通过`}
-            >
-              <XCircle className="w-3 h-3" />沙箱验证 {verificationResult.passed}/{verificationResult.total_scenarios}
-            </span>
+              {verificationStatus === 'passed'
+                ? <CheckCircle2 className="w-3 h-3" />
+                : <XCircle className="w-3 h-3" />}
+              沙箱验证 {verificationResult.passed}/{verificationResult.total_scenarios}
+              <ChevronDown className={`w-3 h-3 transition-transform ${showSandboxDetail ? 'rotate-180' : ''}`} />
+            </button>
           )}
           {(genStatus === 'error' || degradedDetected) && !hasReal && (
             <span className="text-xs text-red-500 flex items-center gap-1">
