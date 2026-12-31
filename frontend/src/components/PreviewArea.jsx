@@ -368,20 +368,26 @@ export default function PreviewArea({ onRequestGenerate }) {
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />有效
             </span>
           )}
-          {/* 验证状态徽章 */}
+          {/* 后端沙箱验证状态徽章（醒目展示，让用户知道后端真的在沙箱里跑过代码） */}
           {verificationStatus === 'verifying' && (
-            <span className="text-xs text-blue-500 flex items-center gap-1 animate-pulse">
-              <FlaskConical className="w-3 h-3" />验证中
+            <span className="text-xs text-blue-600 bg-blue-50 dark:bg-blue-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 animate-pulse font-medium">
+              <FlaskConical className="w-3 h-3" />后端沙箱验证中…
             </span>
           )}
           {verificationStatus === 'passed' && verificationResult && (
-            <span className="text-xs text-green-500 flex items-center gap-1" title={`通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项测试`}>
-              <CheckCircle2 className="w-3 h-3" />验证通过 {verificationResult.passed}/{verificationResult.total_scenarios}
+            <span
+              className="text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 font-medium cursor-default"
+              title={`后端沙箱（headless chromium）已实际运行此应用并执行交互测试：\n通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项场景\n耗时 ${verificationResult.duration_ms || '?'}ms\n\n点击场景查看详情`}
+            >
+              <CheckCircle2 className="w-3 h-3" />沙箱验证通过 {verificationResult.passed}/{verificationResult.total_scenarios}
             </span>
           )}
           {verificationStatus === 'failed' && verificationResult && (
-            <span className="text-xs text-amber-500 flex items-center gap-1" title={`通过 ${verificationResult.passed}/${verificationResult.total_scenarios} 项测试`}>
-              <XCircle className="w-3 h-3" />验证 {verificationResult.passed}/{verificationResult.total_scenarios}
+            <span
+              className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 rounded-full px-2 py-0.5 flex items-center gap-1 font-medium cursor-default"
+              title={`后端沙箱已运行此应用，${verificationResult.passed}/${verificationResult.total_scenarios} 项场景通过`}
+            >
+              <XCircle className="w-3 h-3" />沙箱验证 {verificationResult.passed}/{verificationResult.total_scenarios}
             </span>
           )}
           {(genStatus === 'error' || degradedDetected) && !hasReal && (
